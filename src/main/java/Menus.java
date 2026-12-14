@@ -100,6 +100,34 @@ final class Menus {
         });
 
     }
+    void batteryTip(){
+        panel("Работа в фоне",R.drawable.notice,false);
+        TextView note=a.text("Чтобы напоминания приходили вовремя при выключенном экране, можно отключить оптимизацию батареи для SiCharge. Это может увеличить расход заряда.",16);
+        note.setPadding(dp(6),dp(10),dp(6),dp(10));
+        body.addView(note);
+        TextView hint=a.text("В системном списке найдите SiCharge и исключите его из оптимизации.",15);
+        hint.setTextColor(0xffacd8f8);
+        hint.setPadding(dp(6),0,dp(6),dp(16));
+        body.addView(hint);
+        TextView open=button("Открыть настройки",true);
+        TextView skip=button("Пропустить",false);
+        a.add(body,open,MATCH_PARENT,WRAP_CONTENT,0);
+        a.add(body,new Space(a),1,dp(8),0);
+        a.add(body,skip,MATCH_PARENT,WRAP_CONTENT,0);
+        skip.setOnClickListener(v->close());
+        open.setOnClickListener(v->{
+            close();
+            if(launch(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)))return;
+            if(launch(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.fromParts("package",a.getPackageName(),null))))return;
+            Toast.makeText(a,"Найдите оптимизацию батареи в настройках телефона",Toast.LENGTH_LONG).show();
+        });
+        show();
+    }
+    private boolean launch(Intent settings){
+        try{a.startActivity(settings);return true;}
+        catch(android.content.ActivityNotFoundException | SecurityException unavailable){return false;}
+    }
     void sound(){
         panel("Звук оповещения",R.drawable.volume,false);
         item("Все записи Si Onboard v2",R.drawable.play,false,this::samples);

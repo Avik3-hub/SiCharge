@@ -194,10 +194,34 @@ public class Main extends Activity {
     }
     void start(String action){startForegroundService(new Intent(this,Monitor.class).setAction(action));}
     void refresh(){if(p.getBoolean("on",false))start("update");}
+    private boolean waitingForNotifications;
+    private static final String BATTERY_TIP="batteryTipChecked";
+    private void checkBatteryTip(){
+        if(waitingForNotifications || isFinishing() || isDestroyed() ||
+           p.getBoolean(BATTERY_TIP,false))return;
+        PowerManager power=getSystemService(PowerManager.class);
+        if(power==null)return;
+        boolean exempt=power.isIgnoringBatteryOptimizations(getPackageName());
+        p.edit().putBoolean(BATTERY_TIP,true).apply();
+        if(!exempt)menus.batteryTip();
+    }
+    protected void onPostResume(){
+        super.onPostResume();
+        checkBatteryTip();
+    }
+    public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code==2){
+            waitingForNotifications=false;
+            if(energy!=null && energy.active)checkBatteryTip();
+        }
+    }
     public void onCreate(Bundle state){
         super.onCreate(state);p=getSharedPreferences("settings",0);
-        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
+            waitingForNotifications=true;
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},2);
+        }
         ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);
         compact=getResources().getConfiguration().screenHeightDp<860;
         box=group(true);

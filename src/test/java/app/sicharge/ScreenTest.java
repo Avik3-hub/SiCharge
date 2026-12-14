@@ -28,8 +28,8 @@ public class ScreenTest {
    android.widget.TextView value=a.text("5 мин",16);
    Bitmap preview=Bitmap.createBitmap(1500,930,Bitmap.Config.ARGB_8888);
    Canvas sheet=new Canvas(preview);sheet.drawColor(0xff020b1c);
+   a.menus.batteryTip();capture(a,sheet,0);a.menus.close();
    a.interval(value);
-   capture(a,sheet,0);
    android.widget.LinearLayout actions=(android.widget.LinearLayout)a.menus.body.getChildAt(2);
    android.widget.SeekBar bar=(android.widget.SeekBar)a.menus.body.getChildAt(1);
    bar.setProgress(17);actions.getChildAt(0).performClick();
