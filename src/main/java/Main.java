@@ -121,7 +121,7 @@ public class Main extends Activity {
         NumberPicker picker=new NumberPicker(this);
         picker.setMinValue(1);picker.setMaxValue(60);picker.setWrapSelectorWheel(false);
         picker.setValue(p.getInt("minutes",5));
-        new AlertDialog.Builder(this).setTitle("Повтор через, мин").setView(picker)
+        new AlertDialog.Builder(this).setTitle("Интервал повтора (мин)").setView(picker)
           .setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,i)->{
               picker.clearFocus();int n=picker.getValue();value.setText(n+" мин  ›");
               p.edit().putInt("minutes",n).apply();refresh();
@@ -156,7 +156,7 @@ public class Main extends Activity {
     void player(){
         LinearLayout l=card(),r=group(false);r.setMinimumHeight(dp(66));l.addView(r);
         play=icon(R.drawable.play);play.setPadding(dp(14),dp(14),dp(14),dp(14));
-        play.setBackground(shape(0xff1477af,0xff08213d,32,cyan));play.setOnClickListener(v->start("preview"));
+        play.setBackground(shape(0xff1477af,0xff08213d,32,cyan));
         add(r,play,dp(52),dp(52),0);
         LinearLayout center=group(true);center.setPadding(dp(14),0,dp(9),0);add(r,center,0,WRAP_CONTENT,1);
         track=text(p.contains("uri")?"Своя запись":"Si Onboard v2",16);center.addView(track);
@@ -187,7 +187,7 @@ public class Main extends Activity {
         brand.setPadding(dp(6),0,0,0);add(title,brand,0,WRAP_CONTENT,1);
         title.addView(toggle("on","Контроль аккумулятора",false));
         energy=new Energy(this);
-        int height=Math.max(175,Math.min(290,getResources().getConfiguration().screenHeightDp-(compact?577:610)));
+        int height=Math.max(175,Math.min(290,getResources().getConfiguration().screenHeightDp-(compact?563:606)));
         add(box,energy,MATCH_PARENT,dp(height),0);
         slider(R.drawable.bell,"Порог оповещения","limit",50,100,90);
         LinearLayout repeat=row(card(),R.drawable.repeat,"Повтор",44);

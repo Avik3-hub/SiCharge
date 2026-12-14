@@ -99,8 +99,8 @@ class Energy extends View {
         if(percent==100)p.setTextSize(w*.193f);
         c.drawText(digits,0,0,p);float x=p.measureText(digits);
         p.setTextSize(w*.16f);c.drawText("%",x+w*.012f,0,p);
-        p.setLetterSpacing(0);p.setTypeface(Typeface.DEFAULT);p.setTextSize(w*.052f);
-        c.drawText("Текущий заряд",1,h*.147f,p);c.restore();
+        p.setLetterSpacing(0);p.setTypeface(Typeface.DEFAULT);p.setTextSize(w*.050f);
+        c.drawText("Текущий заряд",1,h*.134f,p);c.restore();
         if(motion)postInvalidateDelayed(40);
     }
 }
