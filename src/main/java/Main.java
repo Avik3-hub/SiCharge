@@ -19,6 +19,16 @@ public class Main extends Activity {
     ImageView play;
     final int white=0xfff5faff,cyan=0xff24e6ff;
     boolean compact;
+    TextView quietLabel;
+    Switch quietSwitch;
+    Options options;
+    void motion(){
+        boolean enabled=p.getBoolean("motion",true);
+        energy.animateEnabled=wave.animateEnabled=enabled;
+        energy.invalidate();wave.invalidate();box.invalidate();
+        for(SeekBar bar:bars)bar.invalidate();
+    }
+    final java.util.List<SeekBar> bars=new java.util.ArrayList<>();
     int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
     LinearLayout group(boolean vertical){
         LinearLayout l=new LinearLayout(this);
@@ -97,7 +107,7 @@ public class Main extends Activity {
             }
             void spark(Canvas c,float start,float end,float y,float r){
                 removeCallbacks(redraw);
-                if(!hasWindowFocus() || !isShown() || !getLocalVisibleRect(visible)
+                if(!p.getBoolean("motion",true)||!hasWindowFocus() || !isShown() || !getLocalVisibleRect(visible)
                     || !android.animation.ValueAnimator.areAnimatorsEnabled() || end-start<dp(15))return;
                 long phase=(SystemClock.uptimeMillis()+offset)%8400;
                 if(phase>=850){postDelayed(redraw,8400-phase);return;}
@@ -132,6 +142,7 @@ public class Main extends Activity {
             }
         };
         s.setPadding(dp(16),0,dp(16),0);s.setBackground(null);
+        if(barCount<=2)bars.add(s);
         return s;
     }
     void slider(int image,String name,String key,int min,int max,int def){
@@ -217,7 +228,7 @@ public class Main extends Activity {
         }
     }
     public void onCreate(Bundle state){
-        super.onCreate(state);p=getSharedPreferences("settings",0);
+        super.onCreate(state);options=new Options(this);p=getSharedPreferences("settings",0);
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
             waitingForNotifications=true;
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},2);
@@ -231,7 +242,12 @@ public class Main extends Activity {
         TextView brand=text("SiCharge",29);brand.setTypeface(Typeface.DEFAULT_BOLD);
         brand.setPadding(dp(6),0,0,0);add(title,brand,0,WRAP_CONTENT,1);
         title.addView(toggle("on","Контроль аккумулятора",false));
+        ImageView settings=icon(R.drawable.gear);
+        settings.setPadding(dp(11),dp(11),dp(11),dp(11));settings.setContentDescription("Настройки SiCharge");
+        settings.setOnClickListener(v->options.show());add(title,settings,dp(46),dp(46),0);
         energy=new Energy(this);
+        energy.setOnClickListener(v->options.details());
+        energy.intro=true;
         int height=Math.max(175,Math.min(290,getResources().getConfiguration().screenHeightDp-(compact?563:606)));
         add(box,energy,MATCH_PARENT,dp(height),0);
         slider(R.drawable.bell,"Порог оповещения","limit",50,100,90);
@@ -242,11 +258,14 @@ public class Main extends Activity {
         repeat.addView(toggle("repeat","Повторять до отключения питания",true));
         slider(R.drawable.volume,"Громкость","volume",1,100,80);
         LinearLayout night=row(card(),R.drawable.moon,"Тихие часы\n23:00 – 07:00",50);
-        night.addView(toggle("quiet","Тихие часы",false));
+        quietLabel=(TextView)night.getChildAt(1);
+        options.updateHours();
+        night.setOnClickListener(v->options.hours());
+        quietSwitch=toggle("quiet","Тихие часы",false);night.addView(quietSwitch);
         LinearLayout low=card();row(low,R.drawable.notice,"Низкий заряд",36);
         LinearLayout r=group(false);r.setPadding(0,dp(3),0,dp(4));low.addView(r);
         for(int n:new int[]{20,10,5})chip(r,n);
-        player();refresh();
+        player();motion();refresh();
     }
     final BroadcastReceiver battery=new BroadcastReceiver(){
         public void onReceive(Context c,Intent i){
@@ -257,12 +276,13 @@ public class Main extends Activity {
     protected void onResume(){
         super.onResume();energy.active=wave.active=true;Monitor.listener=this::playing;playing(Monitor.playing);
         registerReceiver(battery,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        options.returned();
     }
     protected void onPause(){
         unregisterReceiver(battery);Monitor.listener=null;energy.active=wave.active=false;super.onPause();
     }
     protected void onDestroy(){
-        menus.close();
+        menus.close();options.dispose();
         super.onDestroy();
     }
     void updateTrack(){

@@ -2,6 +2,9 @@ package app.sicharge;
 
 final class Rules {
     static final int NONE=-1, LIMIT=0, REPEAT=1;
+    static boolean inside(int now,int from,int to){
+        return from<to ? now>=from && now<to : from>to && (now>=from || now<to);
+    }
     int previous=-1, threshold;
     boolean reached, announced;
     long last;

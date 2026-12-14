@@ -1,6 +1,12 @@
 package app.sicharge;
 class RulesTest {
     public static void main(String[] args){
+        assert Rules.inside(1380,1380,420);
+        assert Rules.inside(0,1380,420);
+        assert !Rules.inside(420,1380,420);
+        assert !Rules.inside(790,780,780);
+        assert Rules.inside(754,752,800);
+        assert !Rules.inside(751,752,800);
         Rules r=new Rules();
         assert r.update(89,true,90,0,60000,true,false)==-1;
         assert r.update(90,true,90,1,60000,true,false)==0;

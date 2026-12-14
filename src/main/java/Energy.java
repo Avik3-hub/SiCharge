@@ -8,7 +8,10 @@ import android.view.View;
 
 class Energy extends View {
     int percent=-1,limit=90;
-    boolean power,active;
+    boolean power,active,intro,animateEnabled=true;
+    long opened=-1;
+    final Shader amber=new LinearGradient(0,0,290,145,0xfffc6711,0xffffda40,Shader.TileMode.CLAMP);
+    final Shader red=new LinearGradient(0,0,290,145,0xffab0039,0xffff5244,Shader.TileMode.CLAMP);
     final Bitmap glass;
     final Paint p=new Paint(3);
     final Path path=new Path();
@@ -59,7 +62,15 @@ class Energy extends View {
     }
     protected void onDraw(Canvas c){
         float w=getWidth(),h=getHeight();
-        boolean motion=active&&power&&isShown()&&ValueAnimator.areAnimatorsEnabled();
+        boolean canMove=active&&animateEnabled&&isShown()&&ValueAnimator.areAnimatorsEnabled();
+        boolean motion=canMove&&power;
+        float amount=percent;
+        if(intro && percent>=0){
+            if(opened<0)opened=SystemClock.uptimeMillis();
+            float k=(SystemClock.uptimeMillis()-opened)/720f;
+            if(canMove && k<1){amount*=1-(1-k)*(1-k);postInvalidateDelayed(32);}
+            else intro=false;
+        }
         float t=motion?(SystemClock.uptimeMillis()%60000)*.00314f:0;
         boolean full=power&&percent>=limit;
         float pulse=full?(float)(.5+.5*Math.sin(t)):.4f;
@@ -73,13 +84,13 @@ class Energy extends View {
         p.setShader(side);c.drawRect(rect,p);p.setShader(fade);c.drawRect(rect,p);
         p.setShader(aura);p.setAlpha((int)(90+140*pulse));c.drawRect(rect,p);
         for(int i=0;i<4;i++){
-            float fraction=Math.max(0,Math.min(1,percent/25f-i));
+            float fraction=Math.max(0,Math.min(1,amount/25f-i));
             if(fraction==0)continue;
             float height=100*fraction;
             c.save();c.translate(329,699-119*i-height);c.scale(.81f,1);c.scale(1,height/146f);
-            pen(Color.WHITE,0);p.setShader(fill);p.setAlpha((int)(180+75*pulse));
+            pen(Color.WHITE,0);p.setShader(percent<=10?red:percent<=20?amber:fill);p.setAlpha((int)(180+75*pulse));
             c.drawRoundRect(0,0,282,146,21,24,p);
-            p.setShader(shine);c.drawRoundRect(0,0,282,146,21,24,p);
+            if(percent>20){p.setShader(shine);c.drawRoundRect(0,0,282,146,21,24,p);}
             if(fraction>.16f){
                 c.save();c.clipRect(4,4,278,142);
                 arc(c,full?0:t,i,146);c.restore();
@@ -106,11 +117,11 @@ class Energy extends View {
 }
 
 class Wave extends View {
-    boolean playing,active;
+    boolean playing,active,animateEnabled=true;
     final Paint p=new Paint(1);
     Wave(Context c){super(c);p.setStrokeCap(Paint.Cap.ROUND);}
     protected void onDraw(Canvas c){
-        boolean animate=active&&playing&&isShown()&&ValueAnimator.areAnimatorsEnabled();
+        boolean animate=active&&animateEnabled&&playing&&isShown()&&ValueAnimator.areAnimatorsEnabled();
         double t=animate?SystemClock.uptimeMillis()*.012:0;
         float step=getWidth()/44f,mid=getHeight()/2f;
         p.setStrokeWidth(step*.52f);
