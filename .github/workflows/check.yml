@@ -30,7 +30,7 @@ jobs:
           java -ea -cp "$RUNNER_TEMP/classes" app.sicharge.RulesTest
           gradle testDebugUnitTest assembleRelease
           if [[ "$GITHUB_SHA" && "${PRINT_SCREEN:-}" = "yes" ]]; then
-            base64 -w 3000 screen.jpg | sed 's/^/SiScreen:/'
+            base64 -w 3000 menus.jpg | sed 's/^/SiScreen:/'
           fi
           cp build/outputs/apk/release/*-unsigned.apk unsigned.apk
           python3 - <<'PY'
@@ -49,7 +49,7 @@ jobs:
           path: unsigned.apk
           retention-days: 1
   release:
-    if: github.ref == 'refs/heads/main'
+    if: false
     needs: build
     runs-on: ubuntu-latest
     permissions:

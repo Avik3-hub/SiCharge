@@ -117,16 +117,8 @@ public class Main extends Activity {
         });
         add(l,s,MATCH_PARENT,dp(compact?32:36),0);
     }
-    void interval(TextView value){
-        NumberPicker picker=new NumberPicker(this);
-        picker.setMinValue(1);picker.setMaxValue(60);picker.setWrapSelectorWheel(false);
-        picker.setValue(p.getInt("minutes",5));
-        new AlertDialog.Builder(this).setTitle("Интервал повтора (мин)").setView(picker)
-          .setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,i)->{
-              picker.clearFocus();int n=picker.getValue();value.setText(n+" мин  ›");
-              p.edit().putInt("minutes",n).apply();refresh();
-          }).show();
-    }
+    final Menus menus=new Menus(this);
+    void interval(TextView value){menus.interval(value);}
     void chip(LinearLayout r,int n){
         String key="low"+n;
         CheckBox b=new CheckBox(this);b.setButtonDrawable((Drawable)null);b.setGravity(Gravity.CENTER);
@@ -141,18 +133,7 @@ public class Main extends Activity {
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(44),1);
         if(n!=20)lp.leftMargin=dp(10);r.addView(b,lp);
     }
-    void soundMenu(){
-        String[] options={"Все записи Si Onboard v2","Выбрать свою запись","Вернуть Si Onboard v2"};
-        new AlertDialog.Builder(this).setTitle("Звук оповещения").setItems(options,(dialog,i)->{
-            if(i==0){
-                String[] labels={"Заряд 80%","Заряд 90%","Полный заряд","Другой порог","Повтор","Осталось 20%","Осталось 10%","Критический заряд"};
-                new AlertDialog.Builder(this).setTitle("Проверка звука")
-                    .setItems(labels,(d,j)->start("sample"+j)).show();
-            }else if(i==1)startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"),1);
-            else {p.edit().remove("uri").apply();track.setText("Si Onboard v2");start("preview");}
-        }).show();
-    }
+    void soundMenu(){menus.sound();}
     void player(){
         LinearLayout l=card(),r=group(false);r.setMinimumHeight(dp(66));l.addView(r);
         play=icon(R.drawable.play);play.setPadding(dp(14),dp(14),dp(14),dp(14));
@@ -166,6 +147,7 @@ public class Main extends Activity {
         add(r,gear,dp(48),dp(48),0);
     }
     void playing(boolean now){
+        menus.playback(now);
         wave.playing=now;wave.invalidate();
         play.setImageResource(now?R.drawable.stop:R.drawable.play);
         play.setContentDescription(now?"Остановить":"Прослушать выбранный порог");
@@ -215,6 +197,10 @@ public class Main extends Activity {
     }
     protected void onPause(){
         unregisterReceiver(battery);Monitor.listener=null;energy.active=wave.active=false;super.onPause();
+    }
+    protected void onDestroy(){
+        menus.close();
+        super.onDestroy();
     }
     protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
