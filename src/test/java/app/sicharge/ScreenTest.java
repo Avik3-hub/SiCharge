@@ -41,7 +41,23 @@ public class ScreenTest {
    a.soundMenu();capture(a,sheet,1);
    a.menus.body.getChildAt(0).performClick();
    Assert.assertEquals(8,a.menus.body.getChildCount());
+   a.menus.close();
+   a.p.edit().putString("uri","content://legacy").apply();
+   Sounds.set(a.p,1,"content://new","Заряд.mp3");
+   Assert.assertEquals("content://legacy",Sounds.uri(a.p,0));
+   Assert.assertNull(Sounds.uri(a.p,4));
+   Sounds.set(a.p,Sounds.ALL,"content://all","Мелодия.mp3");
+   for(int i=0;i<8;i++)Assert.assertEquals("content://all",Sounds.uri(a.p,i));
+   Sounds.set(a.p,7,"content://five","Внимание.mp3");
+   Assert.assertEquals("content://five",Sounds.uri(a.p,7));
+   Assert.assertEquals("content://all",Sounds.uri(a.p,6));
+   Sounds.set(a.p,2,null,null);
+   Assert.assertNull(Sounds.uri(a.p,2));
+   a.soundMenu();a.menus.body.getChildAt(1).performClick();
+   Assert.assertEquals(9,a.menus.body.getChildCount());
    capture(a,sheet,2);a.menus.close();
+   Sounds.set(a.p,Sounds.ALL,null,null);
+   Assert.assertTrue(Sounds.used(a.p).isEmpty());
    try(FileOutputStream file=new FileOutputStream("menus.jpg")){preview.compress(Bitmap.CompressFormat.JPEG,92,file);}
    try(FileOutputStream file=new FileOutputStream("screen.jpg")){img.compress(Bitmap.CompressFormat.JPEG,93,file);}
    Assert.assertTrue(a.energy.getWidth()>0);

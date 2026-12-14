@@ -103,18 +103,68 @@ final class Menus {
     void sound(){
         panel("Звук оповещения",R.drawable.volume,false);
         item("Все записи Si Onboard v2",R.drawable.play,false,this::samples);
-        item("Выбрать свою запись",R.drawable.folder,false,()->{
-            close();a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"),1);
+        item("Выбрать свою запись",R.drawable.folder,false,this::assignments);
+        item("Вернуть Si Onboard v2",R.drawable.repeat,false,()->confirm(true));
+        show();
+    }
+    void confirm(boolean reset){
+        if(!reset && Sounds.used(a.p).isEmpty()){pick(Sounds.ALL);return;}
+        panel(reset?"Вернуть Si Onboard v2?":"Один звук для всех",R.drawable.volume,false);
+        TextView note=a.text(reset?"Все восемь событий снова будут использовать встроенные записи.":"Выбранный файл заменит назначения всех восьми событий. Потом можно изменить каждое отдельно.",15);
+        note.setPadding(dp(6),dp(8),dp(6),dp(12));body.addView(note);
+        item(reset?"Вернуть все записи":"Выбрать файл",reset?R.drawable.repeat:R.drawable.folder,false,()->{
+            if(reset){a.assign(Sounds.ALL,null,null);assignments();}
+            else pick(Sounds.ALL);
         });
-        item("Вернуть Si Onboard v2",R.drawable.repeat,false,()->{
-            close();a.p.edit().remove("uri").apply();a.track.setText("Si Onboard v2");a.start("preview");
-        });
+        item("Отмена",R.drawable.stop,false,()->{if(reset)sound();else assignments();});
+        show();
+    }
+    void pick(int target){
+        close();
+        a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+          .addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"),Sounds.REQUEST+target);
+    }
+    void assignments(){
+        panel("Свои записи",R.drawable.folder,true);
+        item("Один звук для всех",R.drawable.volume,false,()->confirm(false));
+        surface(body.getChildAt(0),true);
+        for(int i=0;i<Sounds.ALL;i++){
+            int index=i;
+            LinearLayout line=a.group(false);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(MATCH_PARENT,WRAP_CONTENT);
+            lp.topMargin=dp(6);body.addView(line,lp);
+            line.setMinimumHeight(dp(57));line.setPadding(dp(5),dp(4),dp(5),dp(4));
+            surface(line,false);
+            ImageView listen=a.icon(R.drawable.play);listen.setColorFilter(a.cyan);
+            listen.setPadding(dp(11),dp(11),dp(11),dp(11));
+            listen.setContentDescription("Прослушать • "+Sounds.LABELS[i]);
+            listen.setOnClickListener(v->{
+                if(selected==listen && Monitor.playing){a.start("stop");return;}
+                if(selected!=null)selected.setImageResource(R.drawable.play);
+                pending=listen;a.start("listen"+index);
+            });
+            a.add(line,listen,dp(44),dp(46),0);
+            LinearLayout info=a.group(true);a.add(line,info,0,WRAP_CONTENT,1);
+            info.addView(a.text(Sounds.LABELS[i],15));
+            TextView filename=a.text(Sounds.name(a.p,i),13);
+            filename.setSingleLine(true);filename.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            filename.setTextColor(0xff97c7eb);info.addView(filename);
+            line.setOnClickListener(v->pick(index));
+            ImageView change=a.icon(R.drawable.folder);change.setColorFilter(a.cyan);
+            change.setPadding(dp(10),dp(10),dp(10),dp(10));
+            a.add(line,change,dp(40),dp(40),0);
+            if(Sounds.uri(a.p,i)!=null){
+                TextView reset=a.text("×",24);reset.setGravity(Gravity.CENTER);
+                reset.setContentDescription("Вернуть встроенный звук • "+Sounds.LABELS[i]);
+                reset.setOnClickListener(v->{a.assign(index,null,null);assignments();});
+                a.add(line,reset,dp(44),dp(46),0);
+            }
+        }
         show();
     }
     void samples(){
         panel("Проверка звука",R.drawable.volume,true);
-        String[] labels={"Заряд 80%","Заряд 90%","Полный заряд","Другой порог","Повтор","Осталось 20%","Осталось 10%","Критический заряд"};
+        String[] labels=Sounds.LABELS;
         for(int i=0;i<labels.length;i++){
             int index=i;
             item(labels[i],i==4?R.drawable.repeat:i<4?R.drawable.notice:R.drawable.bell,true,

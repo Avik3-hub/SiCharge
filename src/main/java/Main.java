@@ -79,9 +79,43 @@ public class Main extends Activity {
         });
         return sw;
     }
+    int barCount;
     SeekBar energyBar(){
+        final long offset=Math.min(2,barCount++)*2800L;
         SeekBar s=new SeekBar(this){
             final Paint brush=new Paint(1);
+            final Path bolt=new Path();
+            final Runnable redraw=this::invalidate;
+            final Rect visible=new Rect();
+            public void onWindowFocusChanged(boolean focused){
+                super.onWindowFocusChanged(focused);
+                removeCallbacks(redraw);
+                if(focused)invalidate();
+            }
+            protected void onDetachedFromWindow(){
+                removeCallbacks(redraw);super.onDetachedFromWindow();
+            }
+            void spark(Canvas c,float start,float end,float y,float r){
+                removeCallbacks(redraw);
+                if(!hasWindowFocus() || !isShown() || !getLocalVisibleRect(visible)
+                    || !android.animation.ValueAnimator.areAnimatorsEnabled() || end-start<dp(15))return;
+                long phase=(SystemClock.uptimeMillis()+offset)%8400;
+                if(phase>=850){postDelayed(redraw,8400-phase);return;}
+                postDelayed(redraw,32);
+                float tail=Math.min(dp(82),(end-start)*.78f);
+                float x=start+(end-start+tail)*phase/850f;
+                c.save();c.clipRect(start,y-r,end,y+r);
+                bolt.reset();bolt.moveTo(x-tail,y);
+                for(int j=1;j<=24;j++){
+                    float noise=(float)(.73*Math.sin(j*12.98+phase*.032)+.23*Math.sin(j*4.6-phase*.043));
+                    bolt.lineTo(x-tail+j*tail/24,y+noise*r);
+                }
+                brush.setStyle(Paint.Style.STROKE);
+                brush.setStrokeJoin(Paint.Join.ROUND);
+                brush.setStrokeWidth(dp(5));brush.setColor(0x88146dff);c.drawPath(bolt,brush);
+                brush.setStrokeWidth(dp(1.3f));brush.setColor(0xffffffff);c.drawPath(bolt,brush);
+                brush.setStyle(Paint.Style.FILL);c.drawCircle(x,y,dp(2),brush);c.restore();
+            }
             protected synchronized void onDraw(Canvas c){
                 int left=getPaddingLeft(),right=getWidth()-getPaddingRight();
                 float pos=left+(right-left)*(getProgress()-getMin())/(float)(getMax()-getMin());
@@ -90,6 +124,7 @@ public class Main extends Activity {
                 c.drawRoundRect(left,y-r,right,y+r,r,r,brush);
                 brush.setColor(cyan);
                 c.drawRoundRect(left,y-r,pos,y+r,r,r,brush);
+                spark(c,left,pos,y,r);
                 brush.setColor(0x3300cbff);c.drawCircle(pos,y,dp(13),brush);
                 brush.setColor(0xff00c8ff);c.drawCircle(pos,y,dp(10),brush);
                 brush.setColor(0xffecffff);c.drawCircle(pos,y,dp(8.5f),brush);
@@ -113,7 +148,7 @@ public class Main extends Activity {
                 value.setText(n+"%");
                 if(user){
                     p.edit().putInt(key,n).apply();
-                    if("limit".equals(key))energy.update(energy.percent,energy.power,n);
+                    if("limit".equals(key)){energy.update(energy.percent,energy.power,n);updateTrack();}
                 }
             }
             public void onStartTrackingTouch(SeekBar bar){}
@@ -144,7 +179,7 @@ public class Main extends Activity {
         play.setBackground(shape(0xff1477af,0xff08213d,32,cyan));
         add(r,play,dp(52),dp(52),0);
         LinearLayout center=group(true);center.setPadding(dp(14),0,dp(9),0);add(r,center,0,WRAP_CONTENT,1);
-        track=text(p.contains("uri")?"Своя запись":"Si Onboard v2",16);center.addView(track);
+        track=text("",16);updateTrack();center.addView(track);
         wave=new Wave(this);add(center,wave,MATCH_PARENT,dp(25),0);
         ImageView gear=icon(R.drawable.gear);gear.setPadding(dp(12),dp(12),dp(12),dp(12));
         gear.setContentDescription("Настройки звука");gear.setOnClickListener(v->soundMenu());
@@ -206,14 +241,36 @@ public class Main extends Activity {
         menus.close();
         super.onDestroy();
     }
+    void updateTrack(){
+        if(track!=null)track.setText(Sounds.uri(p,Sounds.limit(p))==null?"Si Onboard v2":"Своя запись");
+    }
+    void assign(int target,String uri,String name){
+        java.util.Set<String> old=Sounds.used(p);
+        Sounds.set(p,target,uri,name);
+        old.removeAll(Sounds.used(p));
+        for(String unused:old){
+            try{getContentResolver().releasePersistableUriPermission(android.net.Uri.parse(unused),Intent.FLAG_GRANT_READ_URI_PERMISSION);}
+            catch(SecurityException ignored){}
+        }
+        updateTrack();
+    }
     protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(request==1 && result==RESULT_OK && data!=null && data.getData()!=null){
+        int target=request-Sounds.REQUEST;
+        if(target<0 || target>Sounds.ALL)return;
+        if(result==RESULT_OK && data!=null && data.getData()!=null){
+            android.net.Uri uri=data.getData();
             try{
-                getContentResolver().takePersistableUriPermission(data.getData(),Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                p.edit().putString("uri",data.getData().toString()).apply();
-                track.setText("Своя запись");start("preview");
+                getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                String name="Своя запись";
+                String column=android.provider.OpenableColumns.DISPLAY_NAME;
+                try(android.database.Cursor cursor=getContentResolver().query(uri,new String[]{column},null,null,null)){
+                    if(cursor!=null && cursor.moveToFirst() && !cursor.isNull(0))name=cursor.getString(0);
+                }catch(RuntimeException ignored){}
+                assign(target,uri.toString(),name);
+                start("listen"+(target==Sounds.ALL?Sounds.limit(p):target));
             }catch(SecurityException e){Toast.makeText(this,"Выберите локальный файл",Toast.LENGTH_LONG).show();}
         }
+        menus.assignments();
     }
 }

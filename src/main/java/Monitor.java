@@ -53,10 +53,11 @@ public class Monitor extends Service {
             return on?START_STICKY:START_NOT_STICKY;
         }
         if(on)tick.run();
-        if("preview".equals(action)||action.startsWith("sample")){
+        if("preview".equals(action)||action.startsWith("sample")||action.startsWith("listen")){
             preview=true;
-            if(action.startsWith("sample"))play(sounds[Integer.parseInt(action.substring(6))],false);
-            else play(limitSound(),true);
+            if(action.startsWith("sample"))play(sounds[Integer.parseInt(action.substring(6))],null);
+            else if(action.startsWith("listen"))assigned(Integer.parseInt(action.substring(6)));
+            else assigned(Sounds.limit(p));
             timer.removeCallbacks(endPreview);
             timer.postDelayed(endPreview,12000);
         }else if(!on)stopSelf();
@@ -67,13 +68,8 @@ public class Monitor extends Service {
         preview=false;
         if(!p.getBoolean("on",false))stopSelf();
     };
-    int limitSound(){
-        switch(p.getInt("limit",90)){
-            case 80:return sounds[0];
-            case 90:return sounds[1];
-            case 100:return sounds[2];
-            default:return sounds[3];
-        }
+    void assigned(int index){
+        play(sounds[index],Sounds.uri(p,index));
     }
     void check(Intent i){
         if(i==null)return;
@@ -93,8 +89,8 @@ public class Monitor extends Service {
         int signal=rules.update(n,plugged,limit,now,interval,repeat,quiet);
         if(signal!=Rules.NONE && (plugged || p.getBoolean("low"+signal,true))){
             preview=false;
-            if(plugged)play(signal==Rules.LIMIT?limitSound():sounds[4],signal==Rules.LIMIT);
-            else play(signal==20?sounds[5]:signal==10?sounds[6]:sounds[7],false);
+            if(plugged)assigned(signal==Rules.LIMIT?Sounds.limit(p):4);
+            else assigned(signal==20?5:signal==10?6:7);
         }
         long wait=rules.delay(now,interval,repeat,quiet);
         if(wait>0)timer.postDelayed(tick,wait);
@@ -102,9 +98,9 @@ public class Monitor extends Service {
     void silence(){
         if(player!=null){player.release();player=null;report(false);}
     }
-    void play(int resource,boolean custom){
+    void play(int resource,String uri){
         silence();
-        String uri=custom?p.getString("uri",null):null;
+
         try{
             player=new MediaPlayer();
             player.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
@@ -119,7 +115,7 @@ public class Monitor extends Service {
     }
     void fallback(int resource,String uri){
         silence();
-        if(uri!=null)play(resource,false);
+        if(uri!=null)play(resource,null);
         else status("Не удалось воспроизвести запись");
     }
     public void onDestroy(){
