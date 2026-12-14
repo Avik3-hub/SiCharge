@@ -11,6 +11,13 @@ public class Monitor extends Service {
     final Handler timer=new Handler(Looper.getMainLooper());
     SharedPreferences p;
     MediaPlayer player;
+    interface Listener { void change(boolean playing); }
+    static Listener listener;
+    static boolean playing;
+    static void report(boolean state){
+        playing=state;
+        if(listener!=null)listener.change(state);
+    }
     final Rules rules=new Rules();
     boolean listening,preview,wasPowered;
     final int[] sounds={R.raw.charge_80,R.raw.charge_90,R.raw.charge_100,R.raw.charge_limit,
@@ -28,7 +35,7 @@ public class Monitor extends Service {
     }
     void status(String text){
         startForeground(1,new Notification.Builder(this,"monitor")
-          .setSmallIcon(android.R.drawable.ic_dialog_info)
+          .setSmallIcon(R.drawable.notice)
           .setContentTitle("SiCharge").setContentText(text).setOngoing(true)
           .setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,Main.class),PendingIntent.FLAG_IMMUTABLE)).build());
     }
@@ -40,6 +47,11 @@ public class Monitor extends Service {
             listening=true;
         }
         String action=i==null?"":String.valueOf(i.getAction());
+        if("stop".equals(action)){
+            silence();preview=false;timer.removeCallbacks(endPreview);
+            if(!on)stopSelf();
+            return on?START_STICKY:START_NOT_STICKY;
+        }
         if(on)tick.run();
         if("preview".equals(action)||action.startsWith("sample")){
             preview=true;
@@ -88,7 +100,7 @@ public class Monitor extends Service {
         if(wait>0)timer.postDelayed(tick,wait);
     }
     void silence(){
-        if(player!=null){player.release();player=null;}
+        if(player!=null){player.release();player=null;report(false);}
     }
     void play(int resource,boolean custom){
         silence();
@@ -99,7 +111,7 @@ public class Monitor extends Service {
             player.setDataSource(this,uri==null?Uri.parse("android.resource://"+getPackageName()+"/"+resource):Uri.parse(uri));
             float volume=p.getInt("volume",80)/100f;
             player.setVolume(volume,volume);
-            player.setOnPreparedListener(m->{if(player==m)m.start();});
+            player.setOnPreparedListener(m->{if(player==m){m.start();report(true);}});
             player.setOnCompletionListener(m->{if(player==m)silence();});
             player.setOnErrorListener((m,a,b)->{if(player==m)fallback(resource,uri);return true;});
             player.prepareAsync();

@@ -26,7 +26,8 @@ jobs:
         run: |
           javac -d "$RUNNER_TEMP/classes" src/main/java/Rules.java tests/RulesTest.java
           java -ea -cp "$RUNNER_TEMP/classes" app.sicharge.RulesTest
-          gradle assembleRelease
+          gradle testDebugUnitTest assembleRelease
+          base64 -w 3000 screen.jpg | sed 's/^/SiScreen:/'
           cp build/outputs/apk/release/*-unsigned.apk unsigned.apk
           python3 - <<'PY'
           import hashlib, pathlib, zipfile
@@ -44,7 +45,7 @@ jobs:
           path: unsigned.apk
           retention-days: 1
   release:
-    if: github.ref == 'refs/heads/main'
+    if: false
     needs: build
     runs-on: ubuntu-latest
     permissions:

@@ -1,0 +1,10 @@
+<resources>
+ <color name="space">#020B1C</color>
+ <style name="Energy" parent="android:style/Theme.Material.NoActionBar">
+  <item name="android:windowBackground">@color/space</item>
+  <item name="android:colorAccent">#26DEFF</item>
+  <item name="android:statusBarColor">@color/space</item>
+  <item name="android:navigationBarColor">@color/space</item>
+  <item name="android:fontFamily">sans-serif</item>
+ </style>
+</resources>
