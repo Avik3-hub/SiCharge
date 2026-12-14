@@ -12,10 +12,10 @@ import java.io.*;
 @Config(sdk=33,qualifiers="w360dp-h800dp-xhdpi")
 public class ScreenTest {
  @Test public void energy() throws Exception {
-  try(var controller=Robolectric.buildActivity(Main.class)){
-   Main a=controller.get();
+  try(org.robolectric.android.controller.ActivityController<Main> controller=Robolectric.buildActivity(Main.class)){
+
    RuntimeEnvironment.getApplication().getSharedPreferences("settings",0).edit().putInt("limit",70).putInt("volume",100).apply();
-   controller.setup();
+   controller.setup();Main a=controller.get();
    View view=a.findViewById(android.R.id.content);
    a.energy.update(77,false,70);
    view.measure(View.MeasureSpec.makeMeasureSpec(720,1073741824),View.MeasureSpec.makeMeasureSpec(1510,1073741824));
