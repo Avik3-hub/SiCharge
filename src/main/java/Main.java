@@ -91,7 +91,7 @@ public class Main extends Activity {
         button("Все записи Si Onboard v2",()->{
             String[] labels={"Заряд 80%","Заряд 90%","Полный заряд","Другой порог","Повтор","Осталось 20%","Осталось 10%","Критический заряд"};
             new AlertDialog.Builder(this).setTitle("Проверка звука")
-                .setItems(labels,(d,i)->start("sample"+i)).show();
+                .setItems(labels,(dialog,i)->start("sample"+i)).show();
         });
     }
     protected void onActivityResult(int request,int result,Intent data){
