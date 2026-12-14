@@ -54,7 +54,7 @@ jobs:
           path: unsigned.apk
           retention-days: 1
   release:
-    if: false
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
