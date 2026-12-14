@@ -1,12 +1,20 @@
-name: Android check
-on: [push, workflow_dispatch]
+name: SiCharge
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: sicharge-main
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -14,4 +22,63 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle assembleRelease
+      - name: Check charge transitions and build
+        run: |
+          javac -d "$RUNNER_TEMP/classes" src/main/java/Rules.java tests/RulesTest.java
+          java -ea -cp "$RUNNER_TEMP/classes" app.sicharge.RulesTest
+          gradle assembleRelease
+          cp build/outputs/apk/release/*-unsigned.apk unsigned.apk
+          for sound in charge_80 charge_90 charge_100 charge_limit low_20 low_10 critical reminder; do
+            unzip -p unsigned.apk "res/raw/$sound.mp3" | cmp - "src/main/res/raw/$sound.mp3"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned
+          path: unsigned.apk
+          retention-days: 1
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned
+      - name: Sign and verify certificate
+        id: sign
+        shell: bash
+        env:
+          SIGNING: ${{ secrets.SICHARGE_SIGNING }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ -z "$SIGNING" ]]; then
+            echo "::error::Set SICHARGE_SIGNING in repository Actions secrets and rerun"
+            exit 1
+          fi
+          key="$RUNNER_TEMP/si.p12"
+          trap 'rm -f "$key"' EXIT
+          export PASS="${SIGNING%%:*}"
+          printf '%s' "${SIGNING#*:}" | base64 -d > "$key"
+          unset SIGNING
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          version=$("$sdk/aapt" dump badging unsigned.apk | sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          apk="SiCharge-$version.apk"
+          "$sdk/apksigner" sign --ks "$key" --ks-key-alias sicharge --ks-pass env:PASS --key-pass env:PASS --out "$apk" unsigned.apk
+          "$sdk/apksigner" verify --verbose --print-certs "$apk" | grep -F 'certificate SHA-256 digest: 58b2b776e6f3753ed2a56cefeffffe768fe3bb7adf0c5f5542ca8e2e56b1792a'
+          sha256sum "$apk" > "$apk.sha256"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Publish new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.sign.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Version already released"
+            exit 0
+          fi
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "SiCharge $VERSION" --generate-notes "SiCharge-$VERSION.apk" "SiCharge-$VERSION.apk.sha256"

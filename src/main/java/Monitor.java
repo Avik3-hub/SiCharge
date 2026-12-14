@@ -4,17 +4,17 @@ import android.content.*;
 import android.os.*;
 import android.media.*;
 import android.net.Uri;
-import android.speech.tts.TextToSpeech;
+
 import java.util.*;
 
 public class Monitor extends Service {
     final Handler timer=new Handler(Looper.getMainLooper());
     SharedPreferences p;
     MediaPlayer player;
-    TextToSpeech voice;
-    boolean reached, listening, preview;
-    int threshold;
-    long next;
+    final Rules rules=new Rules();
+    boolean listening,preview,wasPowered;
+    final int[] sounds={R.raw.charge_80,R.raw.charge_90,R.raw.charge_100,R.raw.charge_limit,
+        R.raw.reminder,R.raw.low_20,R.raw.low_10,R.raw.critical};
     final Runnable tick=()->check(registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
     final BroadcastReceiver receiver=new BroadcastReceiver(){
         public void onReceive(Context c,Intent i){check(i);}
@@ -39,90 +39,76 @@ public class Monitor extends Service {
             registerReceiver(receiver,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             listening=true;
         }
-        if(i!=null && "preview".equals(i.getAction())){
+        String action=i==null?"":String.valueOf(i.getAction());
+        if(on)tick.run();
+        if("preview".equals(action)||action.startsWith("sample")){
             preview=true;
-            play(p.getInt("limit",90));
+            if(action.startsWith("sample"))play(sounds[Integer.parseInt(action.substring(6))],false);
+            else play(limitSound(),true);
             timer.removeCallbacks(endPreview);
             timer.postDelayed(endPreview,12000);
-        }else if(on){
-            if(i!=null && "update".equals(i.getAction()) && reached)
-                next=Math.min(next,SystemClock.elapsedRealtime()+interval());
-            tick.run();
-        }else stopSelf();
+        }else if(!on)stopSelf();
         return on?START_STICKY:START_NOT_STICKY;
     }
     final Runnable endPreview=()->{
-        if(preview) silence();
+        if(preview)silence();
         preview=false;
         if(!p.getBoolean("on",false))stopSelf();
     };
-    long interval(){return 60000L*p.getInt("minutes",5);}
+    int limitSound(){
+        switch(p.getInt("limit",90)){
+            case 80:return sounds[0];
+            case 90:return sounds[1];
+            case 100:return sounds[2];
+            default:return sounds[3];
+        }
+    }
     void check(Intent i){
-        timer.removeCallbacks(tick);
         if(i==null)return;
-        int n=i.getIntExtra("level",-1)*100/Math.max(1,i.getIntExtra("scale",100));
+        int level=i.getIntExtra("level",-1),scale=i.getIntExtra("scale",100);
+        if(level<0 || scale<=0)return;
+        int n=level*100/scale;
+        timer.removeCallbacks(tick);
         boolean plugged=i.getIntExtra("plugged",0)!=0;
         int limit=p.getInt("limit",90);
-        if(!plugged || limit!=threshold){
-            reached=false;
-            next=0;
-            threshold=limit;
-            if(!preview)silence();
-        }
-        status(n+"%  ·  "+(plugged?"Питание подключено":"Ожидание подключения"));
-        if(!plugged)return;
-        reached |= n>=limit;
-        if(!reached)return;
         int hour=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        if(p.getBoolean("quiet",false) && (hour>=23 || hour<7)){
-            if(!preview)silence();
-            timer.postDelayed(tick,60000);
-            return;
-        }
-        long now=SystemClock.elapsedRealtime();
-        if(now>=next){
+        boolean quiet=p.getBoolean("quiet",false)&&(hour>=23||hour<7);
+        boolean repeat=p.getBoolean("repeat",true);
+        if(!preview && (wasPowered!=plugged || limit!=rules.threshold || quiet))silence();
+        wasPowered=plugged;
+        status(n+"%  ·  "+(plugged?"Питание подключено":"Работа от аккумулятора"));
+        long now=SystemClock.elapsedRealtime(), interval=p.getInt("minutes",5)*60000L;
+        int signal=rules.update(n,plugged,limit,now,interval,repeat,quiet);
+        if(signal!=Rules.NONE && (plugged || p.getBoolean("low"+signal,true))){
             preview=false;
-            play(limit);
-            next=now+interval();
+            if(plugged)play(signal==Rules.LIMIT?limitSound():sounds[4],signal==Rules.LIMIT);
+            else play(signal==20?sounds[5]:signal==10?sounds[6]:sounds[7],false);
         }
-        timer.postDelayed(tick,Math.max(1,next-now));
+        long wait=rules.delay(now,interval,repeat,quiet);
+        if(wait>0)timer.postDelayed(tick,wait);
     }
     void silence(){
         if(player!=null){player.release();player=null;}
-        if(voice!=null){voice.stop();voice.shutdown();voice=null;}
     }
-    void play(int limit){
+    void play(int resource,boolean custom){
         silence();
-        float volume=p.getInt("volume",80)/100f;
-        String uri=p.getString("uri",null);
-        if(uri!=null){
-            try{
-                player=new MediaPlayer();
-                player.setDataSource(this,Uri.parse(uri));
-                player.setVolume(volume,volume);
-                player.setOnPreparedListener(m->{if(player==m)m.start();});
-                player.setOnErrorListener((m,a,b)->{if(player==m)speak(limit,volume);return true;});
-                player.prepareAsync();
-                return;
-            }catch(Exception e){silence();}
-        }
-        speak(limit,volume);
+        String uri=custom?p.getString("uri",null):null;
+        try{
+            player=new MediaPlayer();
+            player.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);
+            player.setDataSource(this,uri==null?Uri.parse("android.resource://"+getPackageName()+"/"+resource):Uri.parse(uri));
+            float volume=p.getInt("volume",80)/100f;
+            player.setVolume(volume,volume);
+            player.setOnPreparedListener(m->{if(player==m)m.start();});
+            player.setOnCompletionListener(m->{if(player==m)silence();});
+            player.setOnErrorListener((m,a,b)->{if(player==m)fallback(resource,uri);return true;});
+            player.prepareAsync();
+        }catch(Exception e){fallback(resource,uri);}
     }
-    void speak(int n,float volume){
-        TextToSpeech[] instance=new TextToSpeech[1];
-        voice=instance[0]=new TextToSpeech(this,result->timer.post(()->{
-            if(voice==null || voice!=instance[0])return;
-            Bundle opts=new Bundle();
-            opts.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME,volume);
-            int digit=n%10;
-            String word=digit==1?"процент":digit>=2 && digit<=4?"процента":"процентов";
-            if(result!=TextToSpeech.SUCCESS || voice.setLanguage(new Locale("ru","RU"))<0 ||
-               voice.speak("Достигнут уровень заряда "+n+" "+word+". Можно отключить питание.",
-                 TextToSpeech.QUEUE_FLUSH,opts,"charge")==TextToSpeech.ERROR){
-                status("Нет русского голоса. Выберите аудиофайл.");
-                new ToneGenerator(AudioManager.STREAM_MUSIC,(int)(volume*100)).startTone(ToneGenerator.TONE_PROP_BEEP,500);
-            }
-        }));
+    void fallback(int resource,String uri){
+        silence();
+        if(uri!=null)play(resource,false);
+        else status("Не удалось воспроизвести запись");
     }
     public void onDestroy(){
         if(listening)unregisterReceiver(receiver);

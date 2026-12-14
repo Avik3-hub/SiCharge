@@ -14,6 +14,13 @@ public class Main extends Activity {
         b.setOnClickListener(v->run.run());
         box.addView(b);
     }
+    void option(String label,String key){
+        CheckBox b=new CheckBox(this);
+        b.setText(label);
+        b.setChecked(p.getBoolean(key,true));
+        b.setOnCheckedChangeListener((v,on)->{p.edit().putBoolean(key,on).apply();refresh();});
+        box.addView(b);
+    }
     void slider(String label,String key,int min,int max,int def,String unit){
         TextView t=new TextView(this);
         t.setTextSize(18);
@@ -55,7 +62,7 @@ public class Main extends Activity {
         title.setTextSize(34);
         box.addView(title);
         Switch enabled=new Switch(this);
-        enabled.setText("Напоминания о зарядке");
+        enabled.setText("Контроль аккумулятора");
         enabled.setTextSize(18);
         enabled.setPadding(0,d,0,d);
         enabled.setChecked(p.getBoolean("on",false));
@@ -66,6 +73,7 @@ public class Main extends Activity {
         box.addView(enabled);
         refresh();
         slider("Порог   ","limit",50,100,90," %");
+        option("Повторять до отключения питания","repeat");
         slider("Повтор через   ","minutes",1,60,5," мин");
         slider("Громкость мультимедиа × ","volume",1,100,80," %");
         CheckBox quiet=new CheckBox(this);
@@ -73,10 +81,18 @@ public class Main extends Activity {
         quiet.setChecked(p.getBoolean("quiet",false));
         quiet.setOnCheckedChangeListener((v,on)->{p.edit().putBoolean("quiet",on).apply();refresh();});
         box.addView(quiet);
-        button("Прослушать",()->start("preview"));
+        option("Предупреждать при 20%","low20");
+        option("Предупреждать при 10%","low10");
+        option("Предупреждать при 5%","low5");
+        button("Прослушать выбранный порог",()->start("preview"));
         button("Выбрать свою запись",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"),1));
-        button("Вернуть системный голос",()->{p.edit().remove("uri").apply();start("preview");});
+        button("Вернуть Si Onboard v2",()->{p.edit().remove("uri").apply();start("preview");});
+        button("Все записи Si Onboard v2",()->{
+            String[] labels={"Заряд 80%","Заряд 90%","Полный заряд","Другой порог","Повтор","Осталось 20%","Осталось 10%","Критический заряд"};
+            new AlertDialog.Builder(this).setTitle("Проверка звука")
+                .setItems(labels,(d,i)->start("sample"+i)).show();
+        });
     }
     protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
