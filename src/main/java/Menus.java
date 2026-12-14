@@ -138,7 +138,7 @@ final class Menus {
         number.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         a.add(controls,minus,dp(50),WRAP_CONTENT,0);a.add(controls,number,0,WRAP_CONTENT,1);
         a.add(controls,plus,dp(50),WRAP_CONTENT,0);
-        SeekBar bar=new SeekBar(a);bar.setMin(1);bar.setMax(60);
+        SeekBar bar=a.energyBar();bar.setMin(1);bar.setMax(60);
         bar.setContentDescription("Интервал в минутах");
         bar.setProgressTintList(ColorStateList.valueOf(a.cyan));
         bar.setThumbTintList(ColorStateList.valueOf(0xffa4edff));

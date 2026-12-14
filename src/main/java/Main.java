@@ -79,9 +79,7 @@ public class Main extends Activity {
         });
         return sw;
     }
-    void slider(int image,String name,String key,int min,int max,int def){
-        LinearLayout l=card(),r=row(l,image,name,30);
-        TextView value=text("",16);r.addView(value);
+    SeekBar energyBar(){
         SeekBar s=new SeekBar(this){
             final Paint brush=new Paint(1);
             protected synchronized void onDraw(Canvas c){
@@ -99,6 +97,12 @@ public class Main extends Activity {
             }
         };
         s.setPadding(dp(16),0,dp(16),0);s.setBackground(null);
+        return s;
+    }
+    void slider(int image,String name,String key,int min,int max,int def){
+        LinearLayout l=card(),r=row(l,image,name,30);
+        TextView value=text("",16);r.addView(value);
+        SeekBar s=energyBar();
         s.setMin(min);s.setMax(max);s.setProgress(p.getInt(key,def));
         s.setContentDescription(name);value.setText(s.getProgress()+"%");
         s.setProgressTintList(ColorStateList.valueOf(cyan));
