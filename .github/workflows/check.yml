@@ -22,6 +22,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-4.14.1-api33-v1
       - name: Check charge transitions and build
         env:
           PRINT_SCREEN: ${{ contains(github.event.head_commit.message, '[preview]') && 'yes' || 'no' }}

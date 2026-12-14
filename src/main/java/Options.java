@@ -150,10 +150,10 @@ final class Options {
         TextView data=note("");
         ui.item("История зарядок",R.drawable.repeat,false,this::sessions);
         ui.item("График последней зарядки",R.drawable.notice,false,()->load(true));
-        note("Ток батареи: плюс — заряд, минус — разряд. Значения сообщает телефон.");
+        note("Положительный ток означает заряд, отрицательный — разряд. Данные предоставляет телефон.");
         ui.show();
         Dialog current=ui.dialog;
-        timer.post(new Runnable(){
+        new Runnable(){
             public void run(){
                 if(!current.isShowing()||a.isDestroyed())return;
                 if(a.energy.active){
@@ -170,7 +170,7 @@ final class Options {
                 }
                 timer.postDelayed(this,2000);
             }
-        });
+        }.run();
     }
     void sessions(){load(false);}
     void load(boolean latest){

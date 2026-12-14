@@ -56,13 +56,14 @@ final class History extends SQLiteOpenHelper {
     volatile boolean error;
     void record(Context c,boolean power,int n,int status){
         long now=System.currentTimeMillis();
-        if(!power){session=0;return;}
+        if(!power && session==0)return;
         boolean first=session==0;
         if(first)session=now;
-        if(!first && previous==n && mode==status && now>=last && now-last<59000)return;
+        if(power && !first && previous==n && mode==status && now>=last && now-last<59000)return;
         long key=session;
         previous=n;mode=status;last=now;
-        int ua=current(c);
+        int ua=power?current(c):Integer.MIN_VALUE;
+        if(!power)session=0;
         io.execute(()->{
             try{
                 SQLiteDatabase db=getWritableDatabase();

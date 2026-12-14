@@ -135,7 +135,10 @@ public class Monitor extends Service {
         boolean repeat=p.getBoolean("repeat",true)&&!muted;
         History.get(this).record(this,plugged,n,i.getIntExtra("status",1));
         timer.removeCallbacks(sample);
-        if(plugged)timer.postDelayed(sample,60000);
+        if(plugged){
+            long since=System.currentTimeMillis()-History.get(this).last;
+            timer.postDelayed(sample,Math.max(1000,60000-Math.max(0,since)));
+        }
         if(lastWidget!=n){
             lastWidget=n;
             try{ChargeWidget.draw(this,n,false);}catch(RuntimeException e){android.util.Log.w("SiCharge","Widget unavailable",e);}
