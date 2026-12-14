@@ -31,6 +31,7 @@ jobs:
           gradle testDebugUnitTest assembleRelease
           if [[ "$GITHUB_SHA" && "${PRINT_SCREEN:-}" = "yes" ]]; then
             base64 -w 3000 menus.jpg | sed 's/^/SiScreen:/'
+            base64 -w 3000 graph.jpg | sed 's/^/SiGraph:/'
           fi
           cp build/outputs/apk/release/*-unsigned.apk unsigned.apk
           python3 - <<'PY'

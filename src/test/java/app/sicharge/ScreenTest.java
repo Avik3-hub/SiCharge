@@ -37,6 +37,22 @@ public class ScreenTest {
    a.options.hours();capture(a,sheet,1);
    a.options.background();capture(a,sheet,2);
    a.menus.close();
+   History.Session row=new History.Session(1700000000000L);
+   for(int j=0;j<20;j++){
+     android.database.MatrixCursor sample=new android.database.MatrixCursor(new String[]{"session","stamp","level","current","status"});
+     sample.addRow(new Object[]{row.start,row.start+j*60000L,80+Math.min(10,j),j<11?1200000-j*51000:-(j%3)*12000,2});
+     sample.moveToFirst();row.add(new History.Point(sample));sample.close();
+   }
+   a.options.plot(row);
+   Bitmap graph=Bitmap.createBitmap(1500,1000,Bitmap.Config.ARGB_8888);
+   Canvas demo=new Canvas(graph);demo.drawColor(0xff020b1c);capture(a,demo,0);
+   a.options.details();capture(a,demo,1);
+   a.menus.close();
+   Energy widget=new Energy(a);widget.layout(0,0,480,266);
+   for(int j=0;j<3;j++){
+     demo.save();demo.translate(1000,10+j*305);widget.update(new int[]{89,18,8}[j],false,90);widget.draw(demo);demo.restore();
+   }
+   try(FileOutputStream file=new FileOutputStream("graph.jpg")){graph.compress(Bitmap.CompressFormat.JPEG,90,file);}
    a.interval(value);
    android.widget.LinearLayout actions=(android.widget.LinearLayout)a.menus.body.getChildAt(2);
    android.widget.SeekBar bar=(android.widget.SeekBar)a.menus.body.getChildAt(1);

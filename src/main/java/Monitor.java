@@ -24,7 +24,7 @@ public class Monitor extends Service {
     final Splash splash=new Splash(this);
     int lastWidget=-1;
     final Runnable sample=()->{
-        if(listening)tick.run();
+        if(listening)this.tick.run();
     };
     boolean blocked(){
         AudioManager audio=getSystemService(AudioManager.class);
