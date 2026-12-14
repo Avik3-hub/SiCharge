@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+    namespace 'app.sicharge'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.sicharge'
+        minSdk 26
+        targetSdk 33
+        versionCode 1
+        versionName '0.1.0'
+    }
+}
