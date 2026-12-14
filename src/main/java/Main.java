@@ -18,6 +18,7 @@ public class Main extends Activity {
     TextView track;
     ImageView play;
     final int white=0xfff5faff,cyan=0xff24e6ff;
+    boolean compact;
     int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
     LinearLayout group(boolean vertical){
         LinearLayout l=new LinearLayout(this);
@@ -42,9 +43,9 @@ public class Main extends Activity {
     LinearLayout card(){
         LinearLayout l=group(true);
         l.setBackground(shape(0xff0d213d,0xff07162c,16,0));
-        l.setPadding(dp(13),dp(6),dp(13),dp(6));
+        l.setPadding(dp(13),dp(compact?3:6),dp(13),dp(compact?3:6));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(MATCH_PARENT,WRAP_CONTENT);
-        lp.bottomMargin=dp(10);box.addView(l,lp);
+        lp.bottomMargin=dp(compact?8:10);box.addView(l,lp);
         return l;
     }
     ImageView icon(int res){
@@ -69,7 +70,7 @@ public class Main extends Activity {
         trackBg.addState(new int[]{android.R.attr.state_checked},bg);
         GradientDrawable off=shape(0xff38516e,0xff243a56,20,0);
         off.setSize(dp(46),dp(25));trackBg.addState(new int[]{},off);
-        sw.setTrackDrawable(trackBg);sw.setSwitchMinWidth(dp(46));sw.setSplitTrack(false);
+        sw.setThumbDrawable(new InsetDrawable(sw.getThumbDrawable(),dp(2)));sw.setTrackDrawable(trackBg);sw.setSwitchMinWidth(dp(46));sw.setSplitTrack(false);
         sw.setMinHeight(dp(44));sw.setOnCheckedChangeListener((v,on)->{
             p.edit().putBoolean(key,on).apply();
             if("on".equals(key)){
@@ -81,7 +82,23 @@ public class Main extends Activity {
     void slider(int image,String name,String key,int min,int max,int def){
         LinearLayout l=card(),r=row(l,image,name,30);
         TextView value=text("",16);r.addView(value);
-        SeekBar s=new SeekBar(this);
+        SeekBar s=new SeekBar(this){
+            final Paint brush=new Paint(1);
+            protected synchronized void onDraw(Canvas c){
+                int left=getPaddingLeft(),right=getWidth()-getPaddingRight();
+                float pos=left+(right-left)*(getProgress()-getMin())/(float)(getMax()-getMin());
+                float y=getHeight()/2f,r=dp(3.6f);
+                brush.setColor(0xff304768);
+                c.drawRoundRect(left,y-r,right,y+r,r,r,brush);
+                brush.setColor(cyan);
+                c.drawRoundRect(left,y-r,pos,y+r,r,r,brush);
+                brush.setColor(0x3300cbff);c.drawCircle(pos,y,dp(13),brush);
+                brush.setColor(0xff00c8ff);c.drawCircle(pos,y,dp(10),brush);
+                brush.setColor(0xffecffff);c.drawCircle(pos,y,dp(8.5f),brush);
+                brush.setColor(0xffa4edff);c.drawCircle(pos,y,dp(7),brush);
+            }
+        };
+        s.setPadding(dp(16),0,dp(16),0);s.setBackground(null);
         s.setMin(min);s.setMax(max);s.setProgress(p.getInt(key,def));
         s.setContentDescription(name);value.setText(s.getProgress()+"%");
         s.setProgressTintList(ColorStateList.valueOf(cyan));
@@ -98,7 +115,7 @@ public class Main extends Activity {
             public void onStartTrackingTouch(SeekBar bar){}
             public void onStopTrackingTouch(SeekBar bar){refresh();}
         });
-        add(l,s,MATCH_PARENT,dp(36),0);
+        add(l,s,MATCH_PARENT,dp(compact?32:36),0);
     }
     void interval(TextView value){
         NumberPicker picker=new NumberPicker(this);
@@ -160,15 +177,17 @@ public class Main extends Activity {
         super.onCreate(state);p=getSharedPreferences("settings",0);
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},2);
-        ScrollView scroll=new ScrollView(this);box=group(true);
+        ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);
+        compact=getResources().getConfiguration().screenHeightDp<860;
+        box=group(true);
         int gutter=Math.max(dp(14),(getResources().getDisplayMetrics().widthPixels-dp(510))/2);
-        box.setPadding(gutter,dp(6),gutter,dp(8));scroll.addView(box);setContentView(scroll);
-        LinearLayout title=group(false);title.setMinimumHeight(dp(52));box.addView(title);
+        box.setPadding(gutter,dp(3),gutter,dp(4));scroll.addView(box);setContentView(scroll);
+        LinearLayout title=group(false);title.setMinimumHeight(dp(49));box.addView(title);
         TextView brand=text("SiCharge",29);brand.setTypeface(Typeface.DEFAULT_BOLD);
         brand.setPadding(dp(6),0,0,0);add(title,brand,0,WRAP_CONTENT,1);
         title.addView(toggle("on","Контроль аккумулятора",false));
         energy=new Energy(this);
-        int height=Math.max(175,Math.min(290,getResources().getConfiguration().screenHeightDp-548));
+        int height=Math.max(175,Math.min(290,getResources().getConfiguration().screenHeightDp-(compact?577:610)));
         add(box,energy,MATCH_PARENT,dp(height),0);
         slider(R.drawable.bell,"Порог оповещения","limit",50,100,90);
         LinearLayout repeat=row(card(),R.drawable.repeat,"Повтор",44);
@@ -180,7 +199,7 @@ public class Main extends Activity {
         LinearLayout night=row(card(),R.drawable.moon,"Тихие часы\n23:00 – 07:00",50);
         night.addView(toggle("quiet","Тихие часы",false));
         LinearLayout low=card();row(low,R.drawable.notice,"Низкий заряд",36);
-        LinearLayout r=group(false);r.setPadding(0,dp(4),0,dp(6));low.addView(r);
+        LinearLayout r=group(false);r.setPadding(0,dp(3),0,dp(4));low.addView(r);
         for(int n:new int[]{20,10,5})chip(r,n);
         player();refresh();
     }

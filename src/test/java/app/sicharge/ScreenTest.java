@@ -17,7 +17,8 @@ public class ScreenTest {
    RuntimeEnvironment.getApplication().getSharedPreferences("settings",0).edit().putInt("limit",70).putInt("volume",100).apply();
    controller.setup();Main a=controller.get();
    View view=a.findViewById(android.R.id.content);
-   a.energy.update(77,false,70);
+   a.energy.update(77,false,70);a.p.edit().putBoolean("on",true).apply();
+   ((android.widget.Switch)((android.widget.LinearLayout)a.box.getChildAt(0)).getChildAt(1)).setChecked(true);
    view.measure(View.MeasureSpec.makeMeasureSpec(720,1073741824),View.MeasureSpec.makeMeasureSpec(1510,1073741824));
    view.layout(0,0,720,1510);
    Bitmap img=Bitmap.createBitmap(720,1510,Bitmap.Config.ARGB_8888);
