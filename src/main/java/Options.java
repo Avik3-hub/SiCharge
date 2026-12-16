@@ -150,6 +150,8 @@ final class Options {
         TextView data=note("");
         ui.item("История зарядок",R.drawable.repeat,false,this::sessions);
         ui.item("График последней зарядки",R.drawable.notice,false,()->load(true));
+        option("Поправка тока ×1000",History.SCALE,History.modelUsesMa(Build.MODEL));
+        note("Включи, если телефон передаёт ток в мА вместо мкА. Поправка действует и на историю.");
         note("Положительный ток означает заряд, отрицательный — разряд. Данные предоставляет телефон.");
         ui.show();
         Dialog current=ui.dialog;
@@ -164,7 +166,7 @@ final class Options {
                         int mv=i.getIntExtra("voltage",0);
                         data.setText(History.source(i.getIntExtra("plugged",0))+"  ·  "+a.energy.percent+"%\n"+
                           History.state(i.getIntExtra("status",1))+"\n\nТемпература   "+(temp==Integer.MIN_VALUE?"—":String.format(Locale.getDefault(),"%.1f °C",temp/10f))+
-                          "\nНапряжение   "+(mv>0?mv+" мВ":"—")+"\nТок   "+History.amps(History.current(a))+
+                          "\nНапряжение   "+(mv>0?mv+" мВ":"—")+"\nТок   "+History.amps(a,History.current(a))+
                           "\nПод наблюдением   "+(start==0?"—":History.duration(System.currentTimeMillis()-start)));
                     }
                 }

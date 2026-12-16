@@ -27,8 +27,18 @@ final class History extends SQLiteOpenHelper {
         try{return c.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);}
         catch(RuntimeException unavailable){return Integer.MIN_VALUE;}
     }
-    static String amps(int ua){
-        return ua==Integer.MIN_VALUE?"нет данных":String.format(Locale.getDefault(),"%+.1f мА",ua/1000f);
+    // Preserve raw readings in current_ua. Some firmware appears to return mA.
+    static final String SCALE="currentInMa";
+    static boolean modelUsesMa(String model){return "DCO-LX9".equalsIgnoreCase(model);}
+    static boolean usesMa(Context c){
+        return c.getSharedPreferences("settings",0).getBoolean(SCALE,modelUsesMa(Build.MODEL));
+    }
+    static float milliamps(int raw,boolean inMa){
+        if(raw==Integer.MIN_VALUE)return Float.NaN;
+        return inMa?raw:raw/1000f;
+    }
+    static String amps(Context c,int ua){
+        return ua==Integer.MIN_VALUE?"нет данных":String.format(Locale.getDefault(),"%+.1f мА",milliamps(ua,usesMa(c)));
     }
     static String duration(long ms){long min=Math.max(0,ms/60000);return min/60+" ч "+min%60+" мин";}
     static String stamp(long time){return new SimpleDateFormat("dd.MM  HH:mm",Locale.getDefault()).format(new Date(time));}
@@ -102,11 +112,11 @@ final class History extends SQLiteOpenHelper {
     }
     static final class Plot extends View {
         final Session data;
-        final boolean amps;
+        final boolean amps,inMa;
         final Paint p=new Paint(1);
         float lo=Float.MAX_VALUE,hi=-Float.MAX_VALUE;
         Plot(Context c,Session data,boolean amps){
-            super(c);this.data=data;this.amps=amps;
+            super(c);inMa=usesMa(c);this.data=data;this.amps=amps;
             for(Point v:data){
                 if(amps&&v.current==Integer.MIN_VALUE)continue;
                 float n=value(v);lo=Math.min(n,lo);hi=Math.max(n,hi);
@@ -114,7 +124,7 @@ final class History extends SQLiteOpenHelper {
             if(amps){lo=Math.min(0,lo);hi=Math.max(0,hi);}
             if(hi==lo){hi+=1;lo-=1;}
         }
-        float value(Point v){return amps?v.current/1000f:v.level;}
+        float value(Point v){return amps?milliamps(v.current,inMa):v.level;}
         protected void onDraw(Canvas c){
             float d=getResources().getDisplayMetrics().density,w=getWidth(),h=getHeight();
             float left=57*d,top=13*d,bottom=h-23*d;
@@ -124,7 +134,7 @@ final class History extends SQLiteOpenHelper {
                 float y=top+(bottom-top)*j/2;
                 p.setColor(0xff30507b);c.drawLine(left,y,w-6*d,y,p);
                 p.setColor(0xffb3d6fc);
-                c.drawText(String.format(Locale.getDefault(),"%.1f",hi-(hi-lo)*j/2),0,y+4*d,p);
+                c.drawText(String.format(Locale.getDefault(),amps && hi-lo>=100?"%.0f":"%.1f",hi-(hi-lo)*j/2),0,y+4*d,p);
             }
             long start=data.get(0).time,span=Math.max(1,data.get(data.size()-1).time-start);
             SimpleDateFormat time=new SimpleDateFormat("HH:mm",Locale.getDefault());

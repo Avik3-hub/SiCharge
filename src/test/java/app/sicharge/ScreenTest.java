@@ -11,6 +11,27 @@ import java.io.*;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk=33,qualifiers="w360dp-h800dp-xhdpi")
 public class ScreenTest {
+ @Test public void currentScale(){
+   Assert.assertTrue(History.modelUsesMa("DCO-LX9"));
+   Assert.assertFalse(History.modelUsesMa("other"));
+   Assert.assertEquals(9600f,History.milliamps(9600,true),0f);
+   Assert.assertEquals(9.6f,History.milliamps(9600,false),0.001f);
+   Assert.assertEquals(-400f,History.milliamps(-400,true),0f);
+   Assert.assertEquals(9600f,History.milliamps(9600000,false),0f);
+   Assert.assertTrue(Float.isNaN(History.milliamps(Integer.MIN_VALUE,true)));
+   android.content.Context ctx=RuntimeEnvironment.getApplication();
+   android.content.SharedPreferences prefs=ctx.getSharedPreferences("settings",0);
+   android.database.MatrixCursor cursor=new android.database.MatrixCursor(new String[]{"session","stamp","level","current","status"});
+   cursor.addRow(new Object[]{1,1,25,9600,2});cursor.moveToFirst();
+   History.Session row=new History.Session(1);row.add(new History.Point(cursor));cursor.close();
+   for(boolean on:new boolean[]{true,false}){
+     prefs.edit().putBoolean(History.SCALE,on).apply();
+     Assert.assertEquals(on?9600f:9.6f,new History.Plot(ctx,row,true).hi,0.001f);
+     Assert.assertEquals("нет данных",History.amps(ctx,Integer.MIN_VALUE));
+     Assert.assertEquals(9600,row.get(0).current);
+   }
+   prefs.edit().remove(History.SCALE).apply();
+ }
  @Test public void energy() throws Exception {
   try(org.robolectric.android.controller.ActivityController<Main> controller=Robolectric.buildActivity(Main.class)){
 
