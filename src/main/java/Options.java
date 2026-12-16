@@ -78,6 +78,17 @@ final class Options {
             show();
         }
     }
+    void journal(){
+        ui.panel("Журнал событий",R.drawable.notice,false);
+        String entries=Events.read(a);
+        note("Последние 200 событий, новые сверху. Журнал хранится на телефоне.");
+        if(!entries.isEmpty())ui.item("Скопировать журнал",R.drawable.folder,false,()->{
+            a.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("SiCharge",entries));
+            Toast.makeText(a,"Журнал скопирован",Toast.LENGTH_SHORT).show();
+        });
+        note(entries.isEmpty()?"Пока нет событий":entries).setTextIsSelectable(true);
+        ui.show();
+    }
     void background(){
         ui.panel("Работа в фоне",R.drawable.gear,false);
         NotificationManager m=a.getSystemService(NotificationManager.class);
@@ -90,6 +101,7 @@ final class Options {
             "\nПоверх приложений  ·  "+(Settings.canDrawOverlays(a)?"разрешено":"нет разрешения"));
         if(prefs().getBoolean("bootFailed",false))note("Система заблокировала последний запуск после перезагрузки.");
         note("Отдельные ограничения автозапуска производителя здесь не видны.");
+        ui.item("Журнал событий",R.drawable.notice,false,this::journal);
         ui.item("Оптимизация батареи",R.drawable.notice,false,ui::batteryTip);
         ui.item("Уведомления",R.drawable.bell,false,()->launch(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,a.getPackageName())));
         ui.item("К настройкам SiCharge",R.drawable.gear,false,this::show);

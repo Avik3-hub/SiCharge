@@ -9,6 +9,13 @@ final class Rules {
     boolean reached, announced;
     long last;
 
+    static int crossed(int old,int level){
+        for(int n:new int[]{5,10,20})if(old>n && level<=n)return n;
+        return NONE;
+    }
+    void restore(int saved,boolean enabled){
+        previous=enabled && saved>=0 && saved<=100?saved:NONE;
+    }
     int update(int level,boolean power,int limit,long now,long interval,boolean repeat,boolean quiet) {
         int old=previous;
         previous=level;
@@ -17,11 +24,7 @@ final class Rules {
             reached=false;
             announced=false;
         }
-        if(!power){
-            if(!quiet) for(int n:new int[]{5,10,20})
-                if(old>n && level<=n)return n;
-            return NONE;
-        }
+        if(!power)return quiet?NONE:crossed(old,level);
         reached |= level>=limit;
         if(!reached || quiet)return NONE;
         if(announced && (!repeat || now-last<interval))return NONE;

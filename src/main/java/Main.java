@@ -84,7 +84,7 @@ public class Main extends Activity {
         sw.setMinHeight(dp(44));sw.setOnCheckedChangeListener((v,on)->{
             p.edit().putBoolean(key,on).apply();
             if("on".equals(key)){
-                if(on)start("enable");else stopService(new Intent(this,Monitor.class));
+                if(on)start("enable");else {p.edit().remove("lastLevel").apply();stopService(new Intent(this,Monitor.class));}
             }else refresh();
         });
         return sw;

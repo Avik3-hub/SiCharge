@@ -57,6 +57,10 @@ public class ScreenTest {
    Assert.assertFalse(a.p.getBoolean("fade",false));
    a.options.hours();capture(a,sheet,1);
    a.options.background();capture(a,sheet,2);
+   Events.add(a,"Порог 20%");
+   Assert.assertTrue(Events.read(a).contains("Порог 20%"));
+   a.options.journal();
+   Assert.assertTrue(a.menus.body.getChildCount()>=3);
    a.menus.close();
    History.Session row=new History.Session(1700000000000L);
    for(int j=0;j<20;j++){

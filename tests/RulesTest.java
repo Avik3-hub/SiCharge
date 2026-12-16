@@ -7,6 +7,19 @@ class RulesTest {
         assert !Rules.inside(790,780,780);
         assert Rules.inside(754,752,800);
         assert !Rules.inside(751,752,800);
+        for(int threshold:new int[]{20,10,5}){
+            Rules restart=new Rules();
+            restart.restore(threshold+1,true);
+            assert restart.update(threshold,false,90,0,60000,false,false)==threshold;
+            restart.restore(threshold,true);
+            assert restart.update(threshold,false,90,0,60000,false,false)==Rules.NONE;
+            restart.restore(threshold+1,false);
+            assert restart.update(threshold,false,90,0,60000,false,false)==Rules.NONE;
+            restart.restore(threshold+2,true);
+            assert restart.update(threshold-1,false,90,0,60000,false,false)==threshold;
+            restart.restore(threshold+1,true);
+            assert restart.update(threshold,false,90,0,60000,false,true)==Rules.NONE;
+        }
         Rules r=new Rules();
         assert r.update(89,true,90,0,60000,true,false)==-1;
         assert r.update(90,true,90,1,60000,true,false)==0;

@@ -26,9 +26,10 @@ public class Monitor extends Service {
     final Runnable sample=()->{
         if(listening)this.tick.run();
     };
-    boolean blocked(){
+    void log(String event){Events.add(this,event);}
+    String blockReason(){
         AudioManager audio=getSystemService(AudioManager.class);
-        if(p.getBoolean("calls",true) && audio.getMode()!=AudioManager.MODE_NORMAL)return true;
+        if(p.getBoolean("calls",true) && audio.getMode()!=AudioManager.MODE_NORMAL)return "режим связи / звонка "+audio.getMode();
         if(p.getBoolean("bluetooth",false)){
             for(AudioDeviceInfo device:audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)){
                 switch(device.getType()){
@@ -37,11 +38,11 @@ public class Monitor extends Service {
                     case AudioDeviceInfo.TYPE_BLE_HEADSET:
                     case AudioDeviceInfo.TYPE_BLE_SPEAKER:
                     case AudioDeviceInfo.TYPE_BLE_BROADCAST:
-                    case AudioDeviceInfo.TYPE_HEARING_AID:return true;
+                    case AudioDeviceInfo.TYPE_HEARING_AID:return "Bluetooth-аудио";
                 }
             }
         }
-        return false;
+        return null;
     }
     void ramp(MediaPlayer m,float volume,long began){
         if(player!=m)return;
@@ -53,7 +54,8 @@ public class Monitor extends Service {
     final Runnable guard=new Runnable(){
         public void run(){
             if(player==null||preview)return;
-            if(blocked())silence();
+            String reason=blockReason();
+            if(reason!=null){log("Звук прерван · "+reason);silence();}
             else timer.postDelayed(this,350);
         }
     };
@@ -87,6 +89,9 @@ public class Monitor extends Service {
         boolean on=p.getBoolean("on",false);
         status(on?"Контроль заряда включён":"Прослушивание");
         if(on && !listening){
+            rules.restore(p.getInt("lastLevel",-1),i==null || !"enable".equals(i.getAction()));
+            log((i==null?"Служба перезапущена":"Контроль запущен")+
+                (rules.previous<0?" · первое измерение":" · ранее "+rules.previous+"%"));
             registerReceiver(receiver,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             listening=true;running=true;muted=p.getBoolean("muted",false);
         }
@@ -119,6 +124,7 @@ public class Monitor extends Service {
         if(!p.getBoolean("on",false))stopSelf();
     };
     void assigned(int index){
+        log((preview?"Проверка · ":"Сигнал · ")+Sounds.LABELS[index]+" · "+(Sounds.uri(p,index)==null?Sounds.pack(p):"своя запись"));
         play((Sounds.classic(p)?classic:sounds)[index],Sounds.uri(p,index));
     }
     void check(Intent i){
@@ -128,6 +134,11 @@ public class Monitor extends Service {
         int n=level*100/scale;
         timer.removeCallbacks(tick);
         boolean plugged=i.getIntExtra("plugged",0)!=0;
+        int old=rules.previous;
+        if(!initialized || n!=old || plugged!=wasPowered){
+            log(n+"% · "+(plugged?"питание подключено":"от аккумулятора"));
+            if(n!=old)p.edit().putInt("lastLevel",n).apply();
+        }
         int limit=p.getInt("limit",90);
         Calendar clock=Calendar.getInstance();
         int minute=clock.get(Calendar.HOUR_OF_DAY)*60+clock.get(Calendar.MINUTE);
@@ -151,7 +162,14 @@ public class Monitor extends Service {
         wasPowered=plugged;
 
         long now=SystemClock.elapsedRealtime(), interval=p.getInt("minutes",5)*60000L;
-        boolean suppress=quiet||muted||blocked();
+        String reason=quiet?"тихие часы":muted?"повторы отключены":blockReason();
+        boolean suppress=reason!=null;
+        int low=Rules.crossed(old,n);
+        if(low!=Rules.NONE){
+            String skip=plugged?"подключено питание":!p.getBoolean("low"+low,true)?"предупреждение выключено":reason;
+            log("Порог "+low+"% · "+(skip==null?"достигнут":"пропуск · "+skip));
+        }
+        if(plugged && n>=limit && !rules.reached && suppress)log("Порог "+limit+"% · "+reason);
         int signal=rules.update(n,plugged,limit,now,interval,repeat,suppress);
         status(n+"%  ·  "+(muted?"Без повторов до отключения":plugged?"Питание подключено":"Работа от аккумулятора"));
         if(signal!=Rules.NONE && (plugged || p.getBoolean("low"+signal,true))){
@@ -176,18 +194,32 @@ public class Monitor extends Service {
             float volume=p.getInt("volume",80)/100f;
             boolean fade=p.getBoolean("fade",false);
             player.setVolume(fade?volume*.12f:volume,fade?volume*.12f:volume);
-            player.setOnPreparedListener(m->{if(player==m){if(!preview&&blocked()){silence();return;}m.start();report(true);if(fade)ramp(m,volume,SystemClock.uptimeMillis());if(!preview)timer.postDelayed(guard,350);}});
-            player.setOnCompletionListener(m->{if(player==m)silence();});
-            player.setOnErrorListener((m,a,b)->{if(player==m)fallback(resource,uri);return true;});
+            player.setOnPreparedListener(m->{
+                if(player!=m)return;
+                String reason=preview?null:blockReason();
+                if(reason!=null){log("Пропуск · "+reason);silence();return;}
+                try{m.start();}catch(IllegalStateException e){log("Ошибка запуска звука");fallback(resource,uri);return;}
+                report(true);
+                AudioManager audio=getSystemService(AudioManager.class);
+                AudioDeviceInfo route=m.getRoutedDevice();
+                log("Плеер запущен · "+p.getInt("volume",80)+"% · мультимедиа "+
+                    audio.getStreamVolume(AudioManager.STREAM_MUSIC)+"/"+audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)+
+                    (route==null?"":" · тип выхода "+route.getType()));
+                if(fade)ramp(m,volume,SystemClock.uptimeMillis());
+                if(!preview)timer.postDelayed(guard,350);
+            });
+            player.setOnCompletionListener(m->{if(player==m){log("Запись завершена");silence();}});
+            player.setOnErrorListener((m,a,b)->{if(player==m){log("Ошибка плеера "+a+"/"+b);fallback(resource,uri);}return true;});
             player.prepareAsync();
-        }catch(Exception e){fallback(resource,uri);}
+        }catch(Exception e){log("Ошибка звука · "+e.getClass().getSimpleName());fallback(resource,uri);}
     }
     void fallback(int resource,String uri){
         silence();
-        if(uri!=null)play(resource,null);
+        if(uri!=null){log("Переход на встроенную запись");play(resource,null);}
         else status("Не удалось воспроизвести запись");
     }
     public void onDestroy(){
+        if(listening)log("Контроль остановлен");
         running=false;splash.hide();
         if(listening){unregisterReceiver(receiver);History.get(this).session=0;}
         if(!p.getBoolean("on",false))p.edit().remove("muted").apply();
