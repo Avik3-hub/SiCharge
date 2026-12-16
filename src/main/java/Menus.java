@@ -130,14 +130,36 @@ final class Menus {
     }
     void sound(){
         panel("Звук оповещения",R.drawable.volume,false);
-        item("Все записи Si Onboard v2",R.drawable.play,false,this::samples);
+        item("Все записи "+Sounds.pack(a.p),R.drawable.play,false,this::samples);
         item("Выбрать свою запись",R.drawable.folder,false,this::assignments);
-        item("Вернуть Si Onboard v2",R.drawable.repeat,false,()->confirm(true));
+        item("Выбрать озвучку",R.drawable.volume,false,this::voices);
+        item("Вернуть "+Sounds.pack(a.p),R.drawable.repeat,false,()->confirm(true));
         show();
+    }
+    void voices(){
+        panel("Выбрать озвучку",R.drawable.volume,true);
+        TextView note=a.text("Для сравнения прозвучит «"+Sounds.LABELS[Sounds.limit(a.p)]+"». Свои записи сохранятся.",15);
+        note.setPadding(dp(6),dp(8),dp(6),dp(12));body.addView(note);
+        voice(true,"Si Onboard v1","Лёгкое эхо, тихий сигнал");
+        voice(false,"Si Onboard v2","Больше эха, яркий сигнал");
+        show();
+    }
+    void voice(boolean classic,String name,String description){
+        boolean active=Sounds.classic(a.p)==classic;
+        item(name+"\n"+description,R.drawable.volume,true,
+            ()->a.start(classic?"sampleClassic":"sampleModern"));
+        TextView choose=button(active?"✓ Выбрано":"Выбрать "+name,active);
+        choose.setEnabled(!active);
+        choose.setOnClickListener(v->{
+            a.p.edit().putBoolean("classic",classic).apply();
+            a.updateTrack();sound();
+        });
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(MATCH_PARENT,WRAP_CONTENT);
+        lp.topMargin=dp(5);body.addView(choose,lp);
     }
     void confirm(boolean reset){
         if(!reset && Sounds.used(a.p).isEmpty()){pick(Sounds.ALL);return;}
-        panel(reset?"Вернуть Si Onboard v2?":"Один звук для всех",R.drawable.volume,false);
+        panel(reset?"Вернуть "+Sounds.pack(a.p)+"?":"Один звук для всех",R.drawable.volume,false);
         TextView note=a.text(reset?"Все восемь событий снова будут использовать встроенные записи.":"Выбранный файл заменит назначения всех восьми событий. Потом можно изменить каждое отдельно.",15);
         note.setPadding(dp(6),dp(8),dp(6),dp(12));body.addView(note);
         item(reset?"Вернуть все записи":"Выбрать файл",reset?R.drawable.repeat:R.drawable.folder,false,()->{

@@ -57,6 +57,8 @@ public class Monitor extends Service {
             else timer.postDelayed(this,350);
         }
     };
+    final int[] classic={R.raw.classic_charge_80,R.raw.classic_charge_90,R.raw.classic_charge_100,R.raw.classic_charge_limit,
+        R.raw.classic_reminder,R.raw.classic_low_20,R.raw.classic_low_10,R.raw.classic_critical};
     final int[] sounds={R.raw.charge_80,R.raw.charge_90,R.raw.charge_100,R.raw.charge_limit,
         R.raw.reminder,R.raw.low_20,R.raw.low_10,R.raw.critical};
     final Runnable tick=()->check(registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
@@ -101,7 +103,9 @@ public class Monitor extends Service {
         if(on)tick.run();
         if("preview".equals(action)||action.startsWith("sample")||action.startsWith("listen")){
             preview=true;
-            if(action.startsWith("sample"))play(sounds[Integer.parseInt(action.substring(6))],null);
+            if(action.equals("sampleClassic"))play(classic[Sounds.limit(p)],null);
+            else if(action.equals("sampleModern"))play(sounds[Sounds.limit(p)],null);
+            else if(action.startsWith("sample"))play((Sounds.classic(p)?classic:sounds)[Integer.parseInt(action.substring(6))],null);
             else if(action.startsWith("listen"))assigned(Integer.parseInt(action.substring(6)));
             else assigned(Sounds.limit(p));
             timer.removeCallbacks(endPreview);
@@ -115,7 +119,7 @@ public class Monitor extends Service {
         if(!p.getBoolean("on",false))stopSelf();
     };
     void assigned(int index){
-        play(sounds[index],Sounds.uri(p,index));
+        play((Sounds.classic(p)?classic:sounds)[index],Sounds.uri(p,index));
     }
     void check(Intent i){
         if(i==null)return;

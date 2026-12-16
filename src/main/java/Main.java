@@ -286,7 +286,7 @@ public class Main extends Activity {
         super.onDestroy();
     }
     void updateTrack(){
-        if(track!=null)track.setText(Sounds.uri(p,Sounds.limit(p))==null?"Si Onboard v2":"Своя запись");
+        if(track!=null)track.setText(Sounds.uri(p,Sounds.limit(p))==null?Sounds.pack(p):"Своя запись");
     }
     void assign(int target,String uri,String name){
         java.util.Set<String> old=Sounds.used(p);

@@ -80,6 +80,15 @@ public class ScreenTest {
    a.soundMenu();a.menus.body.getChildAt(1).performClick();
    Assert.assertEquals(9,a.menus.body.getChildCount());
    a.menus.close();
+   Assert.assertEquals("Si Onboard v2",Sounds.pack(a.p));
+   a.soundMenu();a.menus.body.getChildAt(2).performClick();
+   a.menus.body.getChildAt(2).performClick();
+   Assert.assertEquals("Si Onboard v1",Sounds.name(a.p,2));
+   Assert.assertEquals("content://five",Sounds.uri(a.p,7));
+   a.menus.body.getChildAt(2).performClick();
+   a.menus.body.getChildAt(4).performClick();
+   Assert.assertEquals("Si Onboard v2",Sounds.name(a.p,2));
+   a.menus.close();
    Sounds.set(a.p,Sounds.ALL,null,null);
    Assert.assertTrue(Sounds.used(a.p).isEmpty());
    try(FileOutputStream file=new FileOutputStream("menus.jpg")){preview.compress(Bitmap.CompressFormat.JPEG,92,file);}

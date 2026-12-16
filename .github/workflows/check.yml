@@ -43,7 +43,7 @@ jobs:
           with zipfile.ZipFile("unsigned.apk") as apk:
               hashes = {hashlib.sha256(apk.read(i)).digest() for i in apk.infolist()}
           files = list(pathlib.Path("src/main/res/raw").glob("*.mp3"))
-          assert len(files) == 8
+          assert len(files) == 16
           for path in files:
               assert hashlib.sha256(path.read_bytes()).digest() in hashes, path
               print("Verified", path.name)
