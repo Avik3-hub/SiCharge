@@ -1,0 +1,24 @@
+name: Regression checks
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Check regression cases
+        run: |
+          out=$(mktemp -d)
+          javac -encoding UTF-8 -d "$out" src/main/java/Rules.java tests/RulesRegression.java
+          java -ea -cp "$out" app.sicharge.RulesRegression
