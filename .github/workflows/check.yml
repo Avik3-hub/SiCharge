@@ -15,6 +15,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Build offline update history
+        run: python3 tools/update_history.py build.gradle:src/main/assets/updates.txt:-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

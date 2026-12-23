@@ -51,6 +51,7 @@ final class Options {
         option("Заставка при подключении","splash",false);
         ui.item("Тихие часы",R.drawable.moon,false,this::hours);
         ui.item("Проверка фоновой работы",R.drawable.gear,false,this::background);
+        ui.item("История обновлений",R.drawable.repeat,false,this::showReleaseNotes);
         ui.item("Аккумулятор и история",R.drawable.notice,false,this::details);
         ui.show();
     }
@@ -215,5 +216,28 @@ final class Options {
         note("Измерений: "+row.size()+". Пропуски от трёх минут показаны разрывами.");
         ui.item("К истории",R.drawable.repeat,false,this::sessions);
         ui.show();
+    }
+
+    private void showReleaseNotes() {
+        android.app.Activity host = a;
+        android.text.SpannableStringBuilder notes = new android.text.SpannableStringBuilder();
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                new java.io.InputStreamReader(host.getAssets().open("updates.txt"), "UTF-8"))) {
+            String row;
+            while ((row = reader.readLine()) != null) {
+                int split = row.indexOf('\t');
+                if (split <= 0) continue;
+                if (notes.length() > 0) notes.append("\n\n");
+                int start = notes.length();
+                notes.append(row.substring(0, split));
+                notes.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                        start, notes.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                notes.append("\n").append(row.substring(split + 1));
+            }
+        } catch (java.io.IOException ignored) {
+            notes.append("История недоступна в этой сборке.");
+        }
+        new android.app.AlertDialog.Builder(host).setTitle("История обновлений")
+            .setMessage(notes).setPositiveButton("Закрыть", null).show();
     }
 }
