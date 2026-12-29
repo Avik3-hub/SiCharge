@@ -3,6 +3,10 @@ package app.sicharge;
 import android.app.*;
 import android.content.*;
 import android.graphics.*;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.os.*;
 import android.provider.Settings;
 import android.view.*;
@@ -13,6 +17,31 @@ public final class Indicator extends Activity {
     private static boolean requested;
     private boolean demo,registered;
     private Dot dot;
+    private SensorManager sensors;
+    private float target=.16f;
+    static float brightness(float lux){
+        if(!Float.isFinite(lux)||lux<0)return .16f;
+        return .055f+.365f*(float)Math.min(1,Math.log1p(lux)/Math.log1p(1500));
+    }
+    private final SensorEventListener ambient=new SensorEventListener(){
+        public void onAccuracyChanged(Sensor sensor,int accuracy){}
+        public void onSensorChanged(SensorEvent event){
+            if(event.values.length>0)target=brightness(event.values[0]);
+        }
+    };
+    void adjust(){
+        WindowManager.LayoutParams lp=getWindow().getAttributes();
+        if(Math.abs(lp.screenBrightness-target)<.015f)return;
+        lp.screenBrightness=target;
+        getWindow().setAttributes(lp);
+    }
+    protected void onStart(){
+        super.onStart();
+        if(isFinishing()||!getSharedPreferences("settings",0).getBoolean("dotAuto",true))return;
+        sensors=getSystemService(SensorManager.class);
+        Sensor light=sensors==null?null:sensors.getDefaultSensor(Sensor.TYPE_LIGHT);
+        if(light!=null)sensors.registerListener(ambient,light,SensorManager.SENSOR_DELAY_NORMAL);
+    }
     private final BroadcastReceiver receiver=new BroadcastReceiver(){
         public void onReceive(Context c,Intent i){finish();}
     };
@@ -65,7 +94,7 @@ public final class Indicator extends Activity {
         setContentView(dot);
         if(demo)dot.postDelayed(this::finish,9000);
     }
-    protected void onStop(){super.onStop();finish();}
+    protected void onStop(){if(sensors!=null)sensors.unregisterListener(ambient);super.onStop();finish();}
     protected void onDestroy(){
         if(registered)unregisterReceiver(receiver);
         if(visible==this){visible=null;requested=false;Events.add(this,"Индикатор закрыт");}
@@ -75,8 +104,10 @@ public final class Indicator extends Activity {
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         final Random random=new Random();
         long epoch=SystemClock.uptimeMillis(),cycle=-1;
+        final Paint wave=new Paint(Paint.ANTI_ALIAS_FLAG);
+        boolean nova;
         float x,y;
-        Dot(Context c){super(c);setBackgroundColor(Color.BLACK);}
+        Dot(Context c){super(c);setBackgroundColor(Color.BLACK);nova=c.getSharedPreferences("settings",0).getBoolean("dotNova",true);wave.setStyle(Paint.Style.STROKE);wave.setColor(0xff589bff);}
         protected void onDraw(Canvas canvas){
             Indicator host=(Indicator)getContext();
             if(host.isFinishing())return;
@@ -87,6 +118,7 @@ public final class Indicator extends Activity {
             float size=Math.min(25*mm,Math.min(getWidth()*.37f,getHeight()*.7f));
             float r=Math.min(1.5f*mm,size/10);
             if(cycle!=elapsed/3000){
+                host.adjust();
                 cycle=elapsed/3000;
                 float px=x,py=y;
                 for(int i=0;i<16;i++){
@@ -98,7 +130,26 @@ public final class Indicator extends Activity {
                     new int[]{0xffc7deff,0xff669cff,0xff316bff,0x993158ff,0x402044ff,0x001530ff},
                     new float[]{0f,.20f,.39f,.48f,.70f,1f},Shader.TileMode.CLAMP));
             }
-            if(time<1300){
+            if(nova && time<1650){
+                float phase=Math.min(1,time/570f);
+                float rise=phase*phase*(3-2*phase);
+                float decay=Math.max(0,1-(time-570)/1080f);
+                float energy=time<570?rise:decay*decay;
+                float scale=.38f+.77f*energy;
+                paint.setAlpha(Math.round(255*energy));
+                canvas.save();
+                canvas.scale(scale,scale,x,y);
+                canvas.drawCircle(x,y,r,paint);
+                canvas.restore();
+                if(time>=570){
+                    float age=1-decay;
+                    float radius=r*(.43f+1.57f*(1-decay*decay));
+                    wave.setStrokeWidth(Math.max(1,r*.105f));
+                    wave.setAlpha(Math.round(225*Math.min(1,age*9)*decay));
+                    canvas.drawCircle(x,y,radius,wave);
+                }
+                postInvalidateDelayed(32);
+            }else if(!nova && time<1300){
                 paint.setAlpha((int)(255*Math.pow(Math.sin(Math.PI*time/1300),2)));
                 canvas.drawCircle(x,y,r,paint);
                 postInvalidateDelayed(40);

@@ -51,6 +51,9 @@ final class Options {
         option("Анимация","motion",true);
         option("Заставка при подключении","splash",false);
         option("Точка при завершении зарядки","dot",false);
+        option("Эффект «Сверхновая»","dotNova",true);
+        option("Автояркость точки","dotAuto",true);
+        note("Отключите «Сверхновую» для обычной пульсации. Автояркость зависит от освещения.");
         note("На заблокированном телефоне точка мигает даже в тихие часы. Экран остаётся включённым и расходует энергию. Коснитесь экрана, чтобы закрыть.");
         ui.item("Показать точку на 9 секунд",R.drawable.play,false,()->
             a.startActivity(new Intent(a,Indicator.class).putExtra("demo",true)));

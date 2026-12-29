@@ -6,8 +6,8 @@ android {
         applicationId 'app.sicharge'
         minSdk 26
         targetSdk 33
-        versionCode 13
-        versionName '0.4.6'
+        versionCode 14
+        versionName '0.4.7'
     }
 }
 
