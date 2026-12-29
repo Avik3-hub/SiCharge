@@ -54,7 +54,7 @@ public final class Indicator extends Activity {
         Window w=getWindow();
         w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         WindowManager.LayoutParams lp=w.getAttributes();
-        lp.screenBrightness=.09f;
+        lp.screenBrightness=.16f;
         w.setAttributes(lp);
         w.setStatusBarColor(Color.BLACK);w.setNavigationBarColor(Color.BLACK);
         w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|
@@ -76,7 +76,7 @@ public final class Indicator extends Activity {
         final Random random=new Random();
         long epoch=SystemClock.uptimeMillis(),cycle=-1;
         float x,y;
-        Dot(Context c){super(c);setBackgroundColor(Color.BLACK);paint.setColor(0xff32dfff);}
+        Dot(Context c){super(c);setBackgroundColor(Color.BLACK);}
         protected void onDraw(Canvas canvas){
             Indicator host=(Indicator)getContext();
             if(host.isFinishing())return;
@@ -91,9 +91,12 @@ public final class Indicator extends Activity {
                 float px=x,py=y;
                 for(int i=0;i<16;i++){
                     x=getWidth()-3*mm-r-random.nextFloat()*(size-2*r);
-                    y=5*mm+r+random.nextFloat()*(size-2*r);
+                    y=2*mm+r+random.nextFloat()*(size*.75f-2*r);
                     if(Math.hypot(x-px,y-py)>r*3)break;
                 }
+                paint.setShader(new RadialGradient(x,y,r,
+                    new int[]{0xffc7deff,0xff669cff,0xff316bff,0x993158ff,0x402044ff,0x001530ff},
+                    new float[]{0f,.20f,.39f,.48f,.70f,1f},Shader.TileMode.CLAMP));
             }
             if(time<1300){
                 paint.setAlpha((int)(255*Math.pow(Math.sin(Math.PI*time/1300),2)));

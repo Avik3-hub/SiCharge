@@ -22,8 +22,11 @@ public class ScreenTest {
      Indicator.Dot light=(Indicator.Dot)dot;
      light.epoch=android.os.SystemClock.uptimeMillis()-650;
      light.draw(new Canvas(b));
-     Assert.assertTrue(light.x>360 && light.y<500);
+     Assert.assertTrue(light.x>360 && light.y<300);
      Assert.assertTrue(Color.blue(b.getPixel((int)light.x,(int)light.y))>150);
+     int halo=b.getPixel((int)light.x+12,(int)light.y);
+     Assert.assertTrue(Color.blue(halo)>Color.green(halo)*2 && Color.blue(halo)<160);
+     Assert.assertEquals(Color.BLACK,b.getPixel((int)light.x+22,(int)light.y));
      Assert.assertEquals(Color.BLACK,b.getPixel(100,800));
      light.epoch-=1200;
      light.draw(new Canvas(b));
