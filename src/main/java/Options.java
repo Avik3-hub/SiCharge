@@ -15,6 +15,7 @@ final class Options {
     final Menus ui;
     final Handler timer=new Handler(Looper.getMainLooper());
     boolean awaiting;
+    String awaitingKey="splash";
     Options(Main activity){a=activity;ui=a.menus;}
     SharedPreferences prefs(){return a.p;}
     int dp(int n){return a.dp(n);}
@@ -31,11 +32,11 @@ final class Options {
         if(key.equals("motion"))sw.setOnCheckedChangeListener((v,on)->{
             prefs().edit().putBoolean(key,on).apply();a.motion();a.refresh();
         });
-        if(key.equals("splash")){
+        if(key.equals("splash")||key.equals("dot")){
             if(!Settings.canDrawOverlays(a))sw.setChecked(false);
             sw.setOnCheckedChangeListener((v,on)->{
                 if(on&&!Settings.canDrawOverlays(a)){
-                    sw.setChecked(false);overlayPermission();return;
+                    sw.setChecked(false);awaitingKey=key;overlayPermission();return;
                 }
                 prefs().edit().putBoolean(key,on).apply();a.refresh();
             });
@@ -49,6 +50,10 @@ final class Options {
         option("Без звука с Bluetooth-аудио","bluetooth",false);
         option("Анимация","motion",true);
         option("Заставка при подключении","splash",false);
+        option("Точка при завершении зарядки","dot",false);
+        note("На заблокированном телефоне точка мигает даже в тихие часы. Экран остаётся включённым и расходует энергию. Коснитесь экрана, чтобы закрыть.");
+        ui.item("Показать точку на 9 секунд",R.drawable.play,false,()->
+            a.startActivity(new Intent(a,Indicator.class).putExtra("demo",true)));
         ui.item("Тихие часы",R.drawable.moon,false,this::hours);
         ui.item("Проверка фоновой работы",R.drawable.gear,false,this::background);
         ui.item("История обновлений",R.drawable.repeat,false,this::showReleaseNotes);
@@ -56,8 +61,9 @@ final class Options {
         ui.show();
     }
     void overlayPermission(){
-        ui.panel("Заставка",R.drawable.notice,false);
-        note("При подключении питания SiCharge на 3 секунды покажет заряд поверх приложений. Только при работающем контроле и разблокированном экране.");
+        boolean dot="dot".equals(awaitingKey);
+        ui.panel(dot?"Световой индикатор":"Заставка",R.drawable.notice,false);
+        note(dot?"При достижении порога SiCharge покажет голубую точку поверх блокировки.":"При подключении питания SiCharge на 3 секунды покажет заряд поверх приложений. Только при работающем контроле и разблокированном экране.");
         note("Для этого разрешите SiCharge показ поверх других приложений. Без разрешения остальные функции продолжат работать.");
         ui.item("Открыть настройки",R.drawable.gear,false,()->{
             awaiting=true;
@@ -75,7 +81,8 @@ final class Options {
     void returned(){
         if(awaiting){
             awaiting=false;
-            prefs().edit().putBoolean("splash",Settings.canDrawOverlays(a)).apply();
+            prefs().edit().putBoolean(awaitingKey,Settings.canDrawOverlays(a)).apply();
+            a.refresh();
             show();
         }
     }

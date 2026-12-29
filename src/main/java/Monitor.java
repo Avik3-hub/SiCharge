@@ -170,6 +170,9 @@ public class Monitor extends Service {
             log("Порог "+low+"% · "+(skip==null?"достигнут":"пропуск · "+skip));
         }
         if(plugged && n>=limit && !rules.reached && suppress)log("Порог "+limit+"% · "+reason);
+        boolean light=p.getBoolean("dot",false);
+        boolean showDot=light && plugged && n>=limit && (!rules.reached || limit!=rules.threshold);
+        if(!plugged || !light || limit!=rules.threshold)Indicator.hide();
         int signal=rules.update(n,plugged,limit,now,interval,repeat,suppress);
         status(n+"%  ·  "+(muted?"Без повторов до отключения":plugged?"Питание подключено":"Работа от аккумулятора"));
         if(signal!=Rules.NONE && (plugged || p.getBoolean("low"+signal,true))){
@@ -177,6 +180,7 @@ public class Monitor extends Service {
             if(plugged)assigned(signal==Rules.LIMIT?Sounds.limit(p):4);
             else assigned(signal==20?5:signal==10?6:7);
         }
+        if(showDot)Indicator.start(this);
         long wait=muted?0:rules.delay(now,interval,repeat,suppress);
         if(wait>0)timer.postDelayed(tick,wait);
     }
@@ -220,7 +224,7 @@ public class Monitor extends Service {
     }
     public void onDestroy(){
         if(listening)log("Контроль остановлен");
-        running=false;splash.hide();
+        running=false;splash.hide();Indicator.hide();
         if(listening){unregisterReceiver(receiver);History.get(this).session=0;}
         if(!p.getBoolean("on",false))p.edit().remove("muted").apply();
         timer.removeCallbacksAndMessages(null);

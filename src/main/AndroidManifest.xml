@@ -8,6 +8,9 @@
   <activity android:name=".Main" android:exported="true">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>
+  <activity android:name=".Indicator" android:exported="false" android:excludeFromRecents="true"
+   android:taskAffinity="app.sicharge.indicator" android:noHistory="true" android:screenOrientation="portrait"
+   android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"/>
   <service android:name=".Monitor" android:exported="false"/>
   <receiver android:name=".Boot" android:exported="false">
    <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>

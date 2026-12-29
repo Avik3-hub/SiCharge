@@ -11,6 +11,26 @@ import java.io.*;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk=33,qualifiers="w360dp-h800dp-xhdpi")
 public class ScreenTest {
+ @Test public void dotPreview(){
+   android.content.Context ctx=RuntimeEnvironment.getApplication();
+   android.content.Intent intent=new android.content.Intent(ctx,Indicator.class).putExtra("demo",true);
+   try(org.robolectric.android.controller.ActivityController<Indicator> ctl=Robolectric.buildActivity(Indicator.class,intent)){
+     Indicator host=ctl.setup().get();
+     View dot=((ViewGroup)host.findViewById(android.R.id.content)).getChildAt(0);
+     dot.layout(0,0,720,1600);
+     Bitmap b=Bitmap.createBitmap(720,1600,Bitmap.Config.ARGB_8888);
+     Indicator.Dot light=(Indicator.Dot)dot;
+     light.epoch=android.os.SystemClock.uptimeMillis()-650;
+     light.draw(new Canvas(b));
+     Assert.assertTrue(light.x>360 && light.y<500);
+     Assert.assertTrue(Color.blue(b.getPixel((int)light.x,(int)light.y))>150);
+     Assert.assertEquals(Color.BLACK,b.getPixel(100,800));
+     light.epoch-=1200;
+     light.draw(new Canvas(b));
+     Assert.assertEquals(Color.BLACK,b.getPixel((int)light.x,(int)light.y));
+     dot.performClick();Assert.assertTrue(host.isFinishing());
+   }
+ }
  @Test public void currentScale(){
    Assert.assertTrue(History.modelUsesMa("DCO-LX9"));
    Assert.assertFalse(History.modelUsesMa("other"));
